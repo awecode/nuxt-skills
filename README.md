@@ -4,8 +4,8 @@ Concise agent skills for Awecode Nuxt projects, based on the patterns in `nt`, `
 
 | Skill | Covers |
 |-------|--------|
-| `nuxt-conventions` | Nuxt 4 layout, layers, config, runtimeConfig, code style, Tailwind v4 |
-| `nuxt-data-fetching` | `useFetch` vs `$fetch`, state, errors, SEO |
+| `nuxt-conventions` | Tech stack, layers, config, code style, Tailwind v4 |
+| `nuxt-data-fetching` | `useFetch` page pattern, errors, SEO, JSON-LD |
 | `nuxt-server-api` | Nitro routes, zod validation, Drizzle, auth wrappers, tasks |
 | `nuxt-cloudflare` | Workers preset, wrangler, Hyperdrive, bindings, crons |
 | `nuxt-ui` | Nuxt UI v4 forms, selects, overlays, icons |
