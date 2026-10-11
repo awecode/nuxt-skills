@@ -96,10 +96,19 @@ useSeoMeta({
 - Keep site-wide defaults in `app.head` in `nuxt.config.ts`, usually with a `titleTemplate`.
 - Add appropriate JSON-LD structured data to every public page, including a `BreadcrumbList`.
 
+
+
 ## Database (Drizzle + Postgres)
 
 - Get the client with the auto-imported `useDb()` (`server/utils/db.ts` or `layers/base/server/utils/db.ts`). Never create a new `drizzle()` elsewhere.
 - Schema in `server/db/schema.ts` (layers may define their own `schema.ts` that the root re-exports). Drizzle 0.x uses `casing: 'snake_case'`: write camelCase TS keys, no manual column names. Drizzle 1.0 and above use `snakeCase.table`.
 - Prefer the query builder (`select/insert/update/delete` with `eq`, `and`, `inArray`) and `.returning()`. Use `db.transaction` for multi-table writes.
 - Migrations: edit the schema, then `pnpm db:generate`, review the SQL, then `pnpm db:migrate`. Never hand-edit generated migration files or `meta/` snapshots.
+
+## Nuxt UI
+
+- Reuse Zod schema in forms and API to enable both client and server-side validation
+- Nuxt UI v4+ uses `UFormField`, not `UFormGroup`.
+- Set `label-key` / `value-key` in USelect components if needed.
+- Narrow trigger with long labels: `:ui="{ content: 'min-w-fit' }"`.
 
