@@ -23,7 +23,7 @@ export default defineNuxtConfig({
 })
 ```
 
-- Preset is `cloudflare-module` (Workers with static assets). Not Pages unless the project already uses it.
+- Preset is `cloudflare-module` (Workers with static assets).
 - `wrangler.toml` holds bindings and `[vars]`, with `compatibility_flags = ["nodejs_compat"]` and `main = ".output/server/index.mjs"`.
 - Every `nitro.scheduledTasks` cron must also appear in `cloudflare.wrangler.triggers.crons`.
 
@@ -44,8 +44,11 @@ export function useDb() {
 - Long work after the response: `event.waitUntil(promise)`.
 - CPU and subrequest limits apply. Batch DB queries, avoid N+1 loops.
 
+
+
 ## Commands
 
 - Local Worker preview: `pnpm build && wrangler --cwd .output dev --local` (or the project's `preview:cf` script).
 - Deploy: use the project's `deploy` / `cdeploy` / `deploy:prod` script. It usually runs migrations first. Never run `wrangler deploy` or remote D1 migrations without the user asking.
 - Secrets: `wrangler secret put NAME`. Never commit them to `wrangler.toml` `[vars]`.
+
