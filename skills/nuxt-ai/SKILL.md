@@ -189,7 +189,7 @@ export default defineEventHandler(async (event) => {
 The `nuxt-tanstack-ai` layer provides `Chat` (built on `@tanstack/ai-vue` and Nuxt UI) and `useChatLogging`. Extend it with a pinned tag:
 
 ```ts
-extends: [['github:awecode/nuxt-tanstack-ai#vX.Y.Z', { install: true }]],
+extends: [['github:awecode/nuxt-tanstack-ai#v1.0.0', { install: true }]],
 ```
 
 ```vue
