@@ -154,12 +154,12 @@ useSeoMeta({
 ## Nuxt UI
 
 - Nuxt UI v4 uses `UFormField`, not `UFormGroup`.
-- `app/app.config.ts` sets `ui.colors.primary` and `ui.colors.neutral`. v4 inputs are `inline-flex` and shrink to content, so make them full width:
+- `app/app.config.ts` sets `ui.colors.primary` (the brand color) and `ui.colors.neutral: 'neutral'` unless the design says otherwise. v4 inputs are `inline-flex` and shrink to content, so make them full width:
 
 ```ts
 export default defineAppConfig({
   ui: {
-    colors: { primary: 'brand', neutral: 'slate' },
+    colors: { primary: 'brand', neutral: 'neutral' },
     input: { slots: { root: 'w-full' } },
     textarea: { slots: { root: 'w-full' } },
     select: { slots: { base: 'w-full' } },
