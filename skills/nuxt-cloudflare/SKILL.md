@@ -56,7 +56,7 @@ New projects use `wrangler.jsonc`. Existing `wrangler.toml` projects keep toml.
   // Keep vars set in the dashboard on deploy
   "keep_vars": true,
   "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true },
+  // "observability": { "enabled": true },
   "kv_namespaces": [{ "binding": "KV", "id": "<kv-id>" }],
   "r2_buckets": [{ "binding": "R2", "bucket_name": "<bucket>" }]
   // Hyperdrive and D1: see nuxt-database
@@ -87,7 +87,7 @@ export default {
 
 ## Bindings
 
-Bindings are objects, never strings. They are on `event.context.cloudflare.env` during a request and on `globalThis.__env__` in every handler (requests, crons, queues). They are never on `process.env`, which only holds text vars and secrets.
+Bindings are objects. They are on `event.context.cloudflare.env` during a request and on `globalThis.__env__` in every handler (requests, crons, queues). They are never on `process.env`.
 
 Read them through one helper:
 
