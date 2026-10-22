@@ -25,6 +25,8 @@ pnpm add better-auth aws4fetch
 
 better-auth is built on top of `useDb(event)`, so it shares the request's database pool (see `nuxt-database`).
 
+A fresh copy of the layer does not do this yet: it builds a new instance on every call and calls `useDb()` inside `auth.config.ts`. After vendoring, change `auth.ts`, `auth.config.ts`, and `session.ts` to match this section.
+
 ```ts
 // layers/auth/server/utils/auth.ts
 import { betterAuth } from 'better-auth'

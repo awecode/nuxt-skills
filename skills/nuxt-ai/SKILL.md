@@ -148,7 +148,7 @@ export function createChatAdapter() {
 import { chat, chatParamsFromRequestBody, toServerSentEventsResponse } from '@tanstack/ai'
 
 export default defineEventHandler(async (event) => {
-  const { messages, threadId, runId, forwardedProps } = await chatParamsFromRequestBody(await readBody(event))
+  const { messages, threadId, runId } = await chatParamsFromRequestBody(await readBody(event))
 
   const stream = chat({
     adapter: createChatAdapter(),

@@ -196,6 +196,7 @@ export const KV_KEYS = {
 - A typical pattern: a scheduled task writes, requests only read.
 - KV is eventually consistent (a write can take up to 60 seconds to show elsewhere) and allows about one write per second per key. Do not use it for counters or read-after-write flows.
 - Expiring keys: `setItem(key, value, { ttl: seconds })`, at least 60.
+- The file fallback is for local Node only (scripts, tests). On Workers, a missing `KV` binding means a broken config, and file writes fail.
 - `.data/` is gitignored.
 
 ## Object storage (R2 and S3)
@@ -238,14 +239,14 @@ export default defineNitroPlugin((nitroApp) => {
 
 - Declare producers and consumers in `wrangler.jsonc`. Give each consumer `max_retries` and a `dead_letter_queue`.
 - Jobs must be safe to run twice.
-- Queue consumers have no request event, so use `withDb` (see `nuxt-database`).
+- Queue consumers have no request event, so use `withDb` on Postgres, or `useDb()` on D1 (see `nuxt-database`).
 
 ## Runtime rules
 
 - No filesystem writes, `child_process`, or native addons. Check a new dependency runs on Workers before adding it.
 - Do not cache a Postgres client in module scope (see `nuxt-database`).
 - Work that may finish after the response: `event.waitUntil(promise)`.
-- CPU time and subrequests per request are limited. Batch database queries and avoid N+1 loops.
+- CPU time and subrequests per request are limited (see `nuxt-database` for avoiding N+1 queries).
 
 ## Env and secrets
 

@@ -222,6 +222,8 @@ import { describe, expect, it } from 'vitest'
 await setup({
   rootDir: fileURLToPath(new URL('../..', import.meta.url)),
   server: true,
+  // The Workers build cannot run in Node, so tests build a Node server.
+  nuxtConfig: { nitro: { preset: 'node-server' } },
 })
 
 describe('albums', () => {
@@ -232,5 +234,6 @@ describe('albums', () => {
 ```
 
 - Add `browser: true` (with `playwright-core`) only for tests that need a page.
-- Point tests at a throwaway database through an env var (e.g. `NUXT_TEST_DATABASE_URL`), never the dev database.
+- Point tests at a throwaway database through `setup({ env: { NUXT_DATABASE_URL: process.env.NUXT_TEST_DATABASE_URL } })`, never the dev database.
+- Without Cloudflare bindings in tests, `useCloudflareEnv()` returns `{}`, so code falls back to `NUXT_DATABASE_URL`, local KV files, and the S3 API.
 

@@ -1,6 +1,6 @@
 ---
 name: nuxt-database
-description: Database access in Awecode Nuxt apps with Drizzle ORM on Postgres (Hyperdrive on Cloudflare Workers) or D1. Covers useDb, withDb, per-request connection pools, schema layout per layer, drizzle.config.ts, migrations and their scripts, queries, pagination, and Drizzle 1.0. Use when touching server/utils/db.ts, schema files, migrations, drizzle.config.ts, database queries in API routes or tasks, or when choosing a database.
+description: Database access in Awecode Nuxt apps with Drizzle ORM on Postgres (Hyperdrive on Cloudflare Workers) or D1. Covers createDbClient, useDb, withDb, per-request connection pools, schema layout per layer, ids, drizzle.config.ts, migrations and their scripts, queries, pagination, and Drizzle 1.0. Use when touching server/utils/db.ts, schema files, migrations, drizzle.config.ts, database queries in API routes or tasks, or when choosing a database.
 ---
 
 # Database (Drizzle)
@@ -122,7 +122,7 @@ export default defineNitroPlugin((nitroApp) => {
 - `useDb()` without an argument needs `nitro.experimental.asyncContext: true`. Otherwise pass the event: `useDb(event)`.
 - `useCloudflareEnv` is the binding accessor from `nuxt-cloudflare`.
 - In handlers, call `useDb()`. In tasks and queue consumers, use `withDb(db => ...)`. Functions shared by both take `db: Db` as an argument.
-- CLI scripts (seeds, generators) run outside Nuxt, so they pass the URL and close the pool when done. Importing `server/utils/db.ts` from a script is safe: Nuxt helpers are only called inside the functions.
+- CLI scripts (seeds, generators) run outside Nuxt, so they pass the URL and close the pool when done. Importing `server/utils/db.ts` from a script is safe: Nuxt helpers are only called inside the functions. Run scripts with `tsx --tsconfig ./.nuxt/tsconfig.server.json` so the `~~` alias resolves.
 
   ```ts
   const db = createDbClient({ url: process.env.NUXT_DATABASE_URL })
@@ -165,6 +165,7 @@ Locally, prefer wrangler's D1: with the Cloudflare preset at the top level of `n
 
 ```ts
 // server/utils/db.ts
+import type { H3Event } from 'h3'
 import { drizzle as drizzleD1 } from 'drizzle-orm/d1'
 import { drizzle as drizzleLibsql } from 'drizzle-orm/libsql'
 import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core'
@@ -187,13 +188,15 @@ export function createDbClient(options: { url?: string } = {}): Db {
   return drizzleLibsql(url, { schema, casing: 'snake_case' })
 }
 
-export function useDb(): Db {
+// Takes the event only so call sites match the Postgres version.
+export function useDb(_event?: H3Event): Db {
   _db ??= createDbClient()
   return _db
 }
 ```
 
 - `useDb()` always returns a client or throws. Never return `undefined`.
+- There is no pool to close, so D1 projects skip `withDb` and the close plugin: tasks and queue consumers call `useDb()`.
 - Local D1: apply migrations with `db:migrate:d1:local`. Local libsql file: apply them with `db:migrate` (`drizzle-kit migrate` with `dialect: 'sqlite'` and the file URL).
 
 ```jsonc
@@ -215,7 +218,7 @@ export function useDb(): Db {
 - Each layer defines its tables in `layers/<name>/server/schema.ts`. The root `server/db/schema.ts` re-exports them along with holding other table definitions.
 - `casing: 'snake_case'` in both `drizzle()` and `drizzle.config.ts`. Write camelCase keys and no column names: `twitterProfile: text()`, not `text('twitter_profile')`.
 - Define `relations()` next to the tables they relate.
-- Timestamps: `createdAt: timestamp().notNull().defaultNow()` and `updatedAt: timestamp().notNull().defaultNow().$onUpdate(() => new Date())`.
+- Timestamps on Postgres: `createdAt: timestamp().notNull().defaultNow()` and `updatedAt: timestamp().notNull().defaultNow().$onUpdate(() => new Date())`. On D1 and SQLite: `integer({ mode: 'timestamp' }).notNull().$defaultFn(() => new Date())`, plus `.$onUpdate(() => new Date())` for `updatedAt`.
 - Ids: use UUIDv7 for any table whose ids could be guessed or enumerated from outside: users, orders, payments, invoices, anything in a public URL or API. Use integer ids for internal and lookup tables.
   - Postgres 18: ``id: uuid().primaryKey().default(sql`uuidv7()`)``.
   - Older Postgres: generate it in the app with the `uuid` package: `id: uuid().primaryKey().$defaultFn(() => uuidv7())` (`import { v7 as uuidv7 } from 'uuid'`).
@@ -312,7 +315,7 @@ export default defineConfig({
 | Script                | Command                                    |
 | --------------------- | ------------------------------------------ |
 | `db:generate`         | `drizzle-kit generate`                     |
-| `db:migrate`          | `drizzle-kit migrate` (Postgres)           |
+| `db:migrate`          | `drizzle-kit migrate` (Postgres, or a local SQLite file) |
 | `db:migrate:d1`       | `wrangler d1 migrations apply DB --remote` |
 | `db:migrate:d1:local` | `wrangler d1 migrations apply DB --local`  |
 
