@@ -1,7 +1,7 @@
 ---
-
-## name: nuxt-database
+name: nuxt-database
 description: Database access in Awecode Nuxt apps with Drizzle ORM on Postgres (Hyperdrive on Cloudflare Workers) or D1. Covers useDb, withDb, per-request connection pools, schema layout per layer, drizzle.config.ts, migrations and their scripts, queries, pagination, and Drizzle 1.0. Use when touching server/utils/db.ts, schema files, migrations, drizzle.config.ts, database queries in API routes or tasks, or when choosing a database.
+---
 
 # Database (Drizzle)
 
