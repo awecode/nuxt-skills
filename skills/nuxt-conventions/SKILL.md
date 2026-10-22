@@ -47,16 +47,13 @@ description: Core conventions for Awecode Nuxt 4 apps (pnpm, layers, Drizzle, Ta
 - Files under `layers/*` are auto-registered. Keep each layer's `nuxt.config.ts` minimal: `$meta: { name }` plus layer-specific `runtimeConfig` or `nitro.scheduledTasks`.
 - Put each feature (pages, components, API, schema) in its own layer instead of spreading it across root directories.
 - Aliases: `~` = `app/`, `~~` = project root, `#shared`, `#server`, `#layers/<name>`.
-- Remote layers (e.g. `autoadmin`) may use a local checkout in dev and a pinned tag in production, if local is available.
+- Remote layers (e.g. `autoadmin`) are extended from GitHub with a pinned tag:
 
 ```ts
-$development: {
-  extends: ['../autoadmin/.playground'],
-},
-$production: {
-  extends: [['github:awecode/autoadmin#v1.3.6', { install: true }]],
-},
+extends: [['github:awecode/autoadmin#v1.3.6', { install: true }]],
 ```
+
+- When working on a layer itself, you may point `$development.extends` at a local checkout of it instead. This is optional.
 
 
 
