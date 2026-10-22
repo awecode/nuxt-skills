@@ -29,15 +29,7 @@ export default defineNuxtConfig({
 
 ## Runtime rules
 
-- Workers have no persistent process. **Do not cache a DB client in module scope.** Create it per request:
-
-```ts
-export function useDb() {
-  const hyperdrive = process.env.HYPERDRIVE || globalThis.__env__?.HYPERDRIVE
-  const url = hyperdrive?.connectionString ?? process.env.NUXT_DATABASE_URL
-  return drizzle({ connection: { connectionString: url }, schema, casing: 'snake_case' })
-}
-```
+- Workers have no persistent process. Do not cache a Postgres client in module scope. See `nuxt-database` for `useDb` and `withDb`.
 
 - Bindings (`KV`, `R2`, `HYPERDRIVE`, `DB`) come from `event.context.cloudflare.env` in handlers. Wrap access in a `server/utils` helper with a local fallback for `nuxt dev`.
 - No filesystem writes, no `child_process`, no native addons. Check new deps work on Workers before adding them. For S3/R2 signing use `aws4fetch`, not the AWS SDK.
