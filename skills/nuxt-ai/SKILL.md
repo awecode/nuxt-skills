@@ -106,36 +106,10 @@ export function useAi() {
 - Pass `{ skipCache: true }` for personal or changing input, so the gateway never serves another user's cached answer.
 - Long jobs (whole documents, audio) belong in a queue consumer or scheduled task, not a request (see `nuxt-cloudflare`).
 
-### Params by model family
+### Model params
 
-| Model family | Params | Result |
-|--------------|--------|--------|
-| Chat models (`@cf/meta/*`, `@cf/google/*`) | `{ messages: [{ role: 'system', content }, { role: 'user', content }] }` | `{ response: string }` |
-| `@cf/openai/gpt-oss-*` | `{ instructions, input }` | Responses API output |
-| Summarization (`@cf/facebook/bart-large-cnn`) | `{ input_text, max_length }` | `{ summary: string }` |
-| Speech to text (`@cf/openai/whisper-*`) | `{ audio: base64 }` | `{ text: string }` |
-
-Check the model's page in the Workers AI catalog before relying on a shape.
-
-### Context limits
-
-Keep a table of context windows (in tokens) for the models the project uses, and trim input before calling:
-
-```ts
-export const CONTEXT_LIMITS: Record<string, number> = {
-  '@cf/meta/llama-3.3-70b-instruct-fp8-fast': 24000,
-  '@cf/openai/gpt-oss-120b': 128000,
-  '@cf/google/gemma-4-26b-a4b-it': 256000,
-}
-
-// About 4 characters per token, minus room for the prompt and the answer.
-export function trimToContext(text: string, model: string, reserveTokens = 2000) {
-  const limit = CONTEXT_LIMITS[model]
-  if (!limit)
-    return text
-  return text.slice(0, Math.max(0, (limit - reserveTokens) * 4))
-}
-```
+- The params and result shape depend on the model. Read the model's page in the [Workers AI catalog](https://developers.cloudflare.com/workers-ai/models/) before writing the call, and type the result at the call site: `useAi().run<{ response: string }>(model, params)`.
+- Long input must fit the model's context window. Trim or split it before calling instead of letting the request fail.
 
 ## Chat
 
