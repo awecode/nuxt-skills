@@ -1,0 +1,202 @@
+---
+name: nuxt-auth
+description: Authentication and authorization in Awecode Nuxt apps with better-auth through the vendored awecode/nuxt-better-auth-layer (magic link, admin, bearer). Covers installing the layer, useServerAuth per request, session helpers, protecting API routes with middleware and handler wrappers, page protection with definePageMeta, the client useAuth composable, the auth schema, and env vars. Use when adding login, protecting pages or API routes, checking roles, touching layers/auth, or debugging sessions.
+---
+
+# Auth (better-auth layer)
+
+## Install
+
+Vendor the layer so it can be edited in place:
+
+```sh
+pnpx giget gh:awecode/nuxt-better-auth-layer layers/auth
+pnpm add better-auth aws4fetch
+```
+
+- Nuxt registers `layers/auth` on its own.
+- Default setup: magic link login (email and password off), plus the `admin` and `bearer` plugins. Emails go through Amazon SES via `aws4fetch`.
+- Edit the vendored copy for project needs (extra plugins, roles, hooks). Keep its security choices:
+  - Magic link tokens are stored hashed.
+  - The email links to a confirm page, not the one-time GET verify URL, because mail scanners prefetch links and burn the token.
+  - The session sent to the browser never contains `session.token`.
+
+## Server: one auth instance per request
+
+better-auth is built on top of `useDb(event)`, so it shares the request's database pool (see `nuxt-database`).
+
+```ts
+// layers/auth/server/utils/auth.ts
+import { betterAuth } from 'better-auth'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import { getRequestURL } from 'h3'
+import type { H3Event } from 'h3'
+import * as schema from '~~/server/db/schema'
+import type { Db } from '~~/server/utils/db'
+import { useDb } from '~~/server/utils/db'
+import { createAuthConfig } from './auth.config'
+
+export const createBetterAuth = (db: Db, event?: H3Event) => betterAuth({
+  ...createAuthConfig(db),
+  baseURL: getBaseURL(event),
+})
+
+// The better-auth CLI (`pnpm auth:generate`) imports this module outside Nitro.
+const isAuthSchemaCommand = process.argv.some(arg => arg === 'generate')
+export const auth = isAuthSchemaCommand
+  ? createBetterAuth(drizzle({ connection: process.env.NUXT_DATABASE_URL!, schema, casing: 'snake_case' }))
+  : undefined!
+
+// Pass the event when calling from code outside Nitro's async context,
+// such as a Vue SSR plugin.
+export const useServerAuth = (event: H3Event = useEvent()) => {
+  event.context.betterAuth ??= createBetterAuth(useDb(event), event)
+  return event.context.betterAuth
+}
+
+function getBaseURL(event?: H3Event) {
+  return process.env.BETTER_AUTH_URL || process.env.NUXT_PUBLIC_BASE_URL || (event ? getRequestURL(event).origin : undefined)
+}
+
+declare module 'h3' {
+  interface H3EventContext {
+    betterAuth?: ReturnType<typeof createBetterAuth>
+  }
+}
+```
+
+- `createAuthConfig(db)` takes the database as an argument and passes it to `drizzleAdapter(db, { provider: 'pg', usePlural: true })`. It never calls `useDb()` itself. Use `provider: 'sqlite'` on D1.
+- The layer enables `nitro.experimental.asyncContext`, which `useEvent()` needs.
+
+## Session helpers
+
+The layer's `server/utils/session.ts` (auto-imported):
+
+| Helper | Result |
+|--------|--------|
+| `getAuthSession(event)` | Session or `null`. Cached on `event.context.auth`, so a request reads it once. |
+| `getUser(event)` | User or `undefined` |
+| `requireAuthenticated(event)` | Throws 401 without a session |
+| `requireAdmin(event)` | Throws 401 without a session, 403 unless `user.role === 'admin'` |
+| `defineAuthenticatedHandler(handler)` | Handler that runs `requireAuthenticated` first |
+| `defineAdminHandler(handler)` | Handler that runs `requireAdmin` first |
+
+`getAuthSession` calls `useServerAuth(event).api.getSession({ headers: event.headers, returnHeaders: true })` and forwards any refreshed `set-cookie` headers, so the browser's session cookie cache stays fresh.
+
+## Protecting API routes
+
+Protect routes with middleware first. Use handler wrappers for checks that depend on the route (roles, organization membership).
+
+1. **Prefix rules in config.** The layer's `server/middleware/auth.ts` protects whole prefixes. `/api/account` covers `/api/account/...` but not `/api/account-requests`. A guest gets a 401 with `data.redirect` pointing at the login page.
+
+   ```ts
+   // nuxt.config.ts
+   runtimeConfig: {
+     auth: {
+       authenticatedOnlyApiRoutes: '/api/account,/api/orders', // NUXT_AUTH_AUTHENTICATED_ONLY_API_ROUTES
+       adminOnlyApiRoutes: '/api/autoadmin', // NUXT_AUTH_ADMIN_ONLY_API_ROUTES
+     },
+   },
+   ```
+
+2. **Hard-coded middleware for security-critical namespaces.** A missing env var must not open them. Normalize the path first, so another spelling cannot skip the check:
+
+   ```ts
+   // server/middleware/admin.ts
+   export default defineEventHandler(async (event) => {
+     const path = decodeURIComponent(getRequestURL(event).pathname)
+       .replace(/\/+/g, '/')
+       .toLowerCase()
+     if (path === '/api/admin' || path.startsWith('/api/admin/'))
+       await requireAdmin(event)
+   })
+   ```
+
+3. **Handler wrappers for roles and ownership.** Build project wrappers on `getAuthSession`, following the same shape:
+
+   ```ts
+   // server/utils/roles.ts
+   import type { EventHandler } from 'h3'
+
+   export function defineRolesHandler(handler: EventHandler, roles: string[]) {
+     return defineEventHandler(async (event) => {
+       const session = await getAuthSession(event)
+       if (!session)
+         throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
+       if (!roles.includes(session.user.role ?? ''))
+         throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
+       return handler(event)
+     })
+   }
+   ```
+
+   Organization or workspace checks resolve the organization from the route, check membership and role, and store it on `event.context` for the handler.
+
+- Always check that the record belongs to the user (or their organization) inside the handler. Route protection only proves who the user is.
+- Unauthenticated is 401, authenticated but not allowed is 403.
+
+## Pages
+
+Pages need login by default (`authRequiredByDefault: true`). The global route middleware reads `definePageMeta`:
+
+```ts
+definePageMeta({ auth: false }) // public page
+definePageMeta({ auth: { only: 'guest' } }) // login page: signed-in users are redirected
+definePageMeta({ auth: { redirectGuestTo: '/signup' } }) // custom redirect
+```
+
+```ts
+// nuxt.config.ts
+runtimeConfig: {
+  public: {
+    auth: {
+      redirectUserTo: '/',
+      redirectNewUserTo: '/',
+      redirectErrorTo: '/auth/error',
+      redirectGuestTo: '/login',
+      authRequiredByDefault: true,
+    },
+  },
+},
+```
+
+- Content sites usually set `authRequiredByDefault: false` and mark private pages with `auth: true`.
+- Page protection is only for UX. The API must still be protected.
+
+## Client
+
+```ts
+const { user, session, loggedIn, signIn, signOut, fetchSession, client } = useAuth()
+```
+
+- `user` and `session` are `useState` values filled on the server during SSR, so the first render already knows the user.
+- Show login with the layer's `<MagicLinkLogin />` component. It sends a link and a one-time code the user can type.
+- Role checks in the UI (`user.value?.role === 'admin'`) only hide controls. The server decides.
+- With Tailwind, add the layer to the CSS sources: `@import "#layers/auth/app/assets/css/source.css";` in `main.css`.
+
+## Schema
+
+The auth tables (`users`, `sessions`, `accounts`, `verifications`) live in `layers/auth/server/schema.ts` and are re-exported from `server/db/schema.ts`. Regenerate them after adding a better-auth plugin:
+
+| Script | Command |
+|--------|---------|
+| `auth:generate` | `auth generate --config layers/auth/server/utils/auth.ts --output layers/auth/server/schema.ts --yes && eslint --fix layers/auth/server/schema.ts` |
+
+Then run `pnpm db:generate` and apply the migration (see `nuxt-database`). Install the better-auth CLI as a dev dependency (`pnpm add -D auth`).
+
+## Env
+
+| Variable | Use |
+|----------|-----|
+| `BETTER_AUTH_SECRET` | Signing secret. Required. Set as a Worker secret. |
+| `BETTER_AUTH_URL` | Public origin, e.g. `https://example.com` |
+| `NUXT_AUTH_ALLOWED_DOMAINS`, `NUXT_AUTH_ALLOWED_EMAILS` | Sign-up allowlists (comma separated). Only work after enabling the `allowDomains` / `allowEmails` hook in `auth.config.ts`. |
+| `NUXT_AUTH_ADMIN_EMAILS` | Emails that get the admin role on sign-up. Only works after enabling the `setAdminForEmail` hook in `auth.config.ts`. |
+| `NUXT_AUTH_AUTHENTICATED_ONLY_API_ROUTES`, `NUXT_AUTH_ADMIN_ONLY_API_ROUTES` | Prefix rules |
+| `NUXT_SES_REGION`, `NUXT_SES_ACCESS_KEY_ID`, `NUXT_SES_SECRET_KEY`, `NUXT_SES_FROM_EMAIL` | Email sending |
+
+`BETTER_AUTH_*` keep their own names (no `NUXT_` prefix) because better-auth reads them directly.
+
+## Tests
+
+The `bearer` plugin accepts a raw session token, so e2e tests can sign a user in by inserting a `users` row and a `sessions` row, then sending `Authorization: Bearer <token>`. No email round trip is needed.
