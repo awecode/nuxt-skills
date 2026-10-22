@@ -140,7 +140,7 @@ export default defineNitroPlugin((nitroApp) => {
 ```
 
 - Keep the local password out of the repo by setting `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` instead of `localConnectionString` when it is not a throwaway local database.
-- Create Hyperdrive with caching off (`wrangler hyperdrive create <name> --connection-string=... --caching-disabled`) when users read right after writing (carts, stock, admin edits). Cached reads would show data from before the change.
+- Create Hyperdrive with caching off: `wrangler hyperdrive create <name> --connection-string=... --caching-disabled`. Cached reads can show data from before the last write (carts, stock, admin edits). Turn caching on only for a read-heavy app that tolerates stale reads, and only after asking the user.
 
 
 

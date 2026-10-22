@@ -160,7 +160,7 @@ runtimeConfig: {
 },
 ```
 
-- Content sites usually set `authRequiredByDefault: false` and mark private pages with `auth: true`.
+- Keep `authRequiredByDefault: true`, so a new page is private until marked public. A mostly public content site may turn it off (and mark private pages with `auth: true`), but only after the user confirms.
 - Page protection is only for UX. The API must still be protected.
 
 ## Client
