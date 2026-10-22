@@ -10,7 +10,7 @@ Two kinds of AI work:
 - **One-shot calls** on the server (summarize a document, extract fields, transcribe audio): `useAi().run(model, params)` on Workers AI.
 - **Streaming chat** with a UI: a TanStack AI route plus the `Chat` component from the `nuxt-tanstack-ai` layer.
 
-Both go through Cloudflare AI Gateway when a gateway id is set, for logging, caching, and rate limits.
+Both should go through Cloudflare AI Gateway (logging, caching, rate limits). `useAi` does when a gateway id is set. For chat, see [Server route](#server-route).
 
 ## Config
 
@@ -19,7 +19,7 @@ Both go through Cloudflare AI Gateway when a gateway id is set, for logging, cac
 runtimeConfig: {
   ai: {
     model: '', // NUXT_AI_MODEL, chat model, e.g. gemini-2.5-flash-lite
-    vertexApiKey: '', // NUXT_AI_VERTEX_API_KEY, Google Cloud Vertex AI API key (not an AI Studio key)
+    vertexApiKey: '', // NUXT_AI_VERTEX_API_KEY, Vertex AI API key, only for the direct fallback (not an AI Studio key)
     gatewayId: '', // NUXT_AI_GATEWAY_ID
     vertexProjectId: '', // NUXT_AI_VERTEX_PROJECT_ID
     vertexLocation: 'global', // NUXT_AI_VERTEX_LOCATION
@@ -115,34 +115,31 @@ export function useAi() {
 
 ### Server route
 
+Preferred: Gemini on Vertex through AI Gateway, with the Google service account stored in the gateway (Provider Keys). The app holds no Google credential. Each request goes to the gateway's Vertex endpoint with only the Cloudflare token:
+
+```
+POST https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/google-vertex-ai/v1/projects/<project>/locations/<location>/publishers/google/models/<model>:streamGenerateContent?alt=sse
+Authorization: Bearer <NUXT_CLOUDFLARE_TOKEN>
+x-goog-user-project: <project>
+cf-aig-skip-cache: true          (personal prompts)
+```
+
+- The stock `createGeminiChat` cannot send this: on Workers, `@google/genai` requires a Google key and always adds `x-goog-api-key`. A custom TanStack adapter that calls this endpoint with `fetch` is needed. The `nuxt-tanstack-ai` layer will ship it. Until then, use the direct fallback below.
+- Never send a placeholder Google key through the gateway. The gateway forwards it to Google instead of using the stored credential.
+
+Fallback: Vertex directly with an API key (no gateway):
+
 ```ts
 // server/utils/chatAdapter.ts
 import type { GEMINI_MODELS } from '@tanstack/ai-gemini'
 import { createGeminiChat } from '@tanstack/ai-gemini'
 
-// Gemini on Vertex, through AI Gateway when a gateway id is set.
-export function createChatAdapter(options: { skipCache?: boolean } = {}) {
-  const { ai, cloudflare } = useRuntimeConfig()
+export function createChatAdapter() {
+  const { ai } = useRuntimeConfig()
   if (!ai.vertexApiKey || !ai.model)
     throw createError({ statusCode: 500, statusMessage: 'NUXT_AI_VERTEX_API_KEY and NUXT_AI_MODEL must be set.' })
 
-  // The gateway's Vertex route needs the projects/<id>/locations/<loc> path,
-  // which @google/genai only builds when a project is set.
-  const viaGateway = Boolean(ai.gatewayId && ai.vertexProjectId && cloudflare.accountId && cloudflare.token)
-  return createGeminiChat(ai.model as (typeof GEMINI_MODELS)[number], ai.vertexApiKey, {
-    vertexai: true,
-    project: ai.vertexProjectId,
-    location: ai.vertexLocation,
-    ...(viaGateway
-      ? {
-          baseURL: `https://gateway.ai.cloudflare.com/v1/${cloudflare.accountId}/${ai.gatewayId}/google-vertex-ai`,
-          defaultHeaders: {
-            'cf-aig-authorization': `Bearer ${cloudflare.token}`,
-            ...(options.skipCache ? { 'cf-aig-skip-cache': 'true' } : {}),
-          },
-        }
-      : {}),
-  })
+  return createGeminiChat(ai.model as (typeof GEMINI_MODELS)[number], ai.vertexApiKey, { vertexai: true })
 }
 ```
 
@@ -154,7 +151,7 @@ export default defineEventHandler(async (event) => {
   const { messages, threadId, runId, forwardedProps } = await chatParamsFromRequestBody(await readBody(event))
 
   const stream = chat({
-    adapter: createChatAdapter({ skipCache: true }),
+    adapter: createChatAdapter(),
     messages,
     threadId,
     runId,
@@ -175,7 +172,6 @@ export default defineEventHandler(async (event) => {
 - System prompts live on the server. Never accept a `system` message from the client.
 - Treat `forwardedProps` as user input: validate it with Zod before using it.
 - Protect the route with auth or a rate limit (see `nuxt-auth`). Every message costs money.
-- Without a gateway (or without `vertexProjectId`), the same adapter calls Vertex directly with the API key.
 
 ### Tools
 
