@@ -49,7 +49,7 @@ import pg from 'pg'
 import * as schema from '~~/server/db/schema'
 
 function connectionString(event?: H3Event) {
-  const url = useCloudflareEnv(event)?.HYPERDRIVE?.connectionString || useRuntimeConfig().databaseUrl
+  const url = useCloudflareEnv(event).HYPERDRIVE?.connectionString || useRuntimeConfig().databaseUrl
   if (!url)
     throw new Error('No database configured. Set NUXT_DATABASE_URL or the HYPERDRIVE binding.')
   return url
@@ -156,7 +156,7 @@ import * as schema from '~~/server/db/schema'
 let _db: ReturnType<typeof createDbClient> | undefined
 
 function createDbClient() {
-  const binding = useCloudflareEnv()?.DB
+  const binding = useCloudflareEnv().DB
   if (!binding)
     throw new Error('D1 binding DB is not configured.')
   return drizzle(binding, { schema, casing: 'snake_case' })

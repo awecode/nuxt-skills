@@ -1,6 +1,6 @@
 ---
 name: nuxt-cloudflare
-description: Deploying Nuxt/Nitro to Cloudflare Workers with wrangler, Hyperdrive Postgres, KV, R2, D1, and cron triggers. Use when touching wrangler.toml, nitro.preset, Cloudflare bindings, deploy scripts, or debugging Worker-only runtime errors.
+description: Deploying Awecode Nuxt apps to Cloudflare Workers. Covers the cloudflare-module preset, wrangler.jsonc, bindings through useCloudflareEnv, KV with useKv, R2 and S3 object storage, Hyperdrive and D1 bindings, queues, cron triggers, secrets, Worker runtime limits, and preview and deploy scripts. Use when touching wrangler config, nitro.preset, Cloudflare bindings, KV, R2, queues, crons, deploy scripts, or debugging errors that only happen on Workers.
 ---
 
 # Nuxt on Cloudflare Workers
@@ -8,39 +8,251 @@ description: Deploying Nuxt/Nitro to Cloudflare Workers with wrangler, Hyperdriv
 ## Config
 
 ```ts
+// nuxt.config.ts
+import { fileURLToPath } from 'node:url'
+
 export default defineNuxtConfig({
-  $production: {
-    nitro: { preset: 'cloudflare-module' },
-  },
   nitro: {
-    rollupConfig: { external: ['pg-native', 'cloudflare:sockets'] },
+    // Top level, not in $production: `nuxt dev` then gets local bindings
+    // (KV, D1, R2, Hyperdrive) emulated by wrangler.
+    preset: 'cloudflare-module',
     cloudflare: {
-      nodeCompat: true,
       deployConfig: true,
-      wrangler: { triggers: { crons: ['0 * * * *'] } },
+      nodeCompat: true,
+      wrangler: {
+        // Every nitro.scheduledTasks key, from every layer
+        triggers: { crons: ['0 * * * *', '0 */3 * * *'] },
+      },
+    },
+    rollupConfig: {
+      external: ['pg-native', 'cloudflare:sockets'],
+    },
+    experimental: {
+      asyncContext: true,
+      tasks: true,
+    },
+  },
+  $production: {
+    nitro: {
+      entry: fileURLToPath(new URL('./server/cloudflare-entry.ts', import.meta.url)),
     },
   },
 })
 ```
 
-- Preset is `cloudflare-module` (Workers with static assets).
-- `wrangler.toml` holds bindings and `[vars]`, with `compatibility_flags = ["nodejs_compat"]` and `main = ".output/server/index.mjs"`.
-- Every `nitro.scheduledTasks` cron must also appear in `cloudflare.wrangler.triggers.crons`.
+- Spell the preset `cloudflare-module`. `nitro.preset` wins over `NITRO_PRESET`, so do not set the env var in scripts.
+- `deployConfig: true` makes the build write `.output/server/wrangler.json`. It merges `wrangler.jsonc` with `nitro.cloudflare.wrangler` and sets `main`, `assets`, and `nodejs_compat` itself. Do not set `main` or `assets` in `wrangler.jsonc`.
+- Nitro does not create cron triggers from `scheduledTasks`. List every cron in `nitro.cloudflare.wrangler.triggers.crons` (or `triggers.crons` in `wrangler.jsonc`), or the task never runs in production.
+- Wrangler must be a dev dependency: `nuxt dev` uses it for local bindings.
+
+### wrangler.jsonc
+
+New projects use `wrangler.jsonc`. Existing `wrangler.toml` projects keep toml.
+
+```jsonc
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "<worker-name>",
+  // Keep vars set in the dashboard on deploy
+  "keep_vars": true,
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "kv_namespaces": [{ "binding": "KV", "id": "<kv-id>" }],
+  "r2_buckets": [{ "binding": "R2", "bucket_name": "<bucket>" }]
+  // Hyperdrive and D1: see nuxt-database
+}
+```
+
+### Custom entry
+
+Workers Assets gives 404s the same year-long `Cache-Control` as real files, so a `/_nuxt/` chunk requested during a deploy can stay a 404 in browsers. Wrap Nitro's entry:
+
+```ts
+// server/cloudflare-entry.ts
+import nitroWorker from 'nitropack/presets/cloudflare/runtime/cloudflare-module'
+
+// Nitro's Worker entry, except a missing `/_nuxt/*` file is never cached.
+export default {
+  ...nitroWorker,
+  async fetch(request: Request, env: unknown, context: unknown) {
+    const response = await nitroWorker.fetch(request, env, context)
+    if (response.status !== 404 || !new URL(request.url).pathname.startsWith('/_nuxt/'))
+      return response
+    const headers = new Headers(response.headers)
+    headers.set('Cache-Control', 'no-store')
+    return new Response(response.body, { status: 404, headers })
+  },
+}
+```
+
+## Bindings
+
+Bindings are objects, never strings. They are on `event.context.cloudflare.env` during a request and on `globalThis.__env__` in every handler (requests, crons, queues). They are never on `process.env`, which only holds text vars and secrets.
+
+Read them through one helper:
+
+```ts
+// server/utils/cloudflare.ts
+import type { D1Database, Hyperdrive, KVNamespace, Queue, R2Bucket } from '@cloudflare/workers-types'
+import type { H3Event } from 'h3'
+
+// Every binding is optional: callers check the one they need and throw a
+// clear error, and code that does not need Cloudflare still runs in Node.
+export interface CloudflareEnv {
+  HYPERDRIVE?: Hyperdrive
+  DB?: D1Database
+  KV?: KVNamespace
+  R2?: R2Bucket
+  JOBS_QUEUE?: Queue
+}
+
+export function useCloudflareEnv(event?: H3Event): CloudflareEnv {
+  return event?.context.cloudflare?.env
+    ?? (globalThis as { __env__?: CloudflareEnv }).__env__
+    ?? {}
+}
+```
+
+- Add each binding in `wrangler.jsonc` to `CloudflareEnv`, with the same name.
+- `@cloudflare/workers-types` is a dev dependency.
+- Pass the event when you have one: `useCloudflareEnv(event)`.
+
+## KV
+
+```ts
+// server/utils/kv.ts
+import { createStorage } from 'unstorage'
+import cloudflareKVBindingDriver from 'unstorage/drivers/cloudflare-kv-binding'
+import cloudflareKVHTTPDriver from 'unstorage/drivers/cloudflare-kv-http'
+import fsDriver from 'unstorage/drivers/fs'
+
+export type KvBackend = 'binding' | 'http' | 'fs'
+
+let fsFallback: ReturnType<typeof createStorage> | undefined
+
+// The binding on Workers and in `nuxt dev`. The HTTP API when only
+// credentials are set (scripts, Node). Local files when neither is.
+export function resolveKvBackend(): KvBackend {
+  if (useCloudflareEnv().KV)
+    return 'binding'
+  const { accountId, token, kvNamespaceId } = useRuntimeConfig().cloudflare
+  if (accountId && token && kvNamespaceId)
+    return 'http'
+  return 'fs'
+}
+
+export function useKv() {
+  const backend = resolveKvBackend()
+
+  if (backend === 'binding')
+    return createStorage({ driver: cloudflareKVBindingDriver({ binding: useCloudflareEnv().KV! }) })
+
+  if (backend === 'http') {
+    const { accountId, token, kvNamespaceId } = useRuntimeConfig().cloudflare
+    return createStorage({
+      driver: cloudflareKVHTTPDriver({ accountId, namespaceId: kvNamespaceId, apiToken: token }),
+    })
+  }
+
+  fsFallback ??= createStorage({ driver: fsDriver({ base: '.data/kv' }) })
+  return fsFallback
+}
+
+export type Kv = ReturnType<typeof useKv>
+```
+
+```ts
+// nuxt.config.ts
+runtimeConfig: {
+  // For the KV HTTP API only. Not needed with the binding.
+  cloudflare: {
+    accountId: '', // NUXT_CLOUDFLARE_ACCOUNT_ID
+    token: '', // NUXT_CLOUDFLARE_TOKEN
+    kvNamespaceId: '', // NUXT_CLOUDFLARE_KV_NAMESPACE_ID
+  },
+},
+```
+
+Keys live in one place, named `domain:qualifier`:
+
+```ts
+// shared/kvKeys.ts
+export const KV_KEYS = {
+  mostReadLatest: 'most-read:latest',
+  weatherLatest: 'weather:latest',
+  variation: (slug: string) => `variation:${slug}`,
+} as const
+```
+
+- Use KV for data that is read often and written rarely: cron results, cached API responses, small config. Not for data that needs queries or transactions.
+- Store JSON with `setItem(key, value)` and read with `getItem<T>(key)`. Return a safe default when a key is missing.
+- A typical pattern: a scheduled task writes, requests only read.
+- KV is eventually consistent (a write can take up to 60 seconds to show elsewhere) and allows about one write per second per key. Do not use it for counters or read-after-write flows.
+- Expiring keys: `setItem(key, value, { ttl: seconds })`, at least 60.
+- `.data/` is gitignored.
+
+## Object storage (R2 and S3)
+
+- On Workers, use the R2 binding. Fall back to the S3 API (signed with `aws4fetch`, never the AWS SDK) when there is no binding.
+- Config: `runtimeConfig.s3 { accessKey, secretKey, bucketName, endpointUrl, region, publicUrl }` from `NUXT_S3_*`. `publicUrl` is needed either way.
+- Never overwrite a key. Pick a free name (`photo.jpg`, `photo-1.jpg`, ...) and serve it with `Cache-Control: public, max-age=31536000, immutable`.
+- Full code: [references/object-storage.md](references/object-storage.md).
+
+## Queues
+
+Produce from a handler, consume in a Nitro plugin:
+
+```ts
+// Producer
+await useCloudflareEnv(event).JOBS_QUEUE!.send({ type: 'resize', key })
+```
+
+```ts
+// server/plugins/queue.ts
+import type { MessageBatch } from '@cloudflare/workers-types'
+
+export default defineNitroPlugin((nitroApp) => {
+  nitroApp.hooks.hook('cloudflare:queue', async ({ batch }: { batch: MessageBatch }) => {
+    await withDb(async (db) => {
+      for (const message of batch.messages) {
+        try {
+          await handleJob(db, batch.queue, message.body)
+          message.ack()
+        }
+        catch (error) {
+          console.error('Queue job failed', { queue: batch.queue, id: message.id, attempt: message.attempts, error })
+          message.retry({ delaySeconds: Math.min(2 ** message.attempts, 300) })
+        }
+      }
+    })
+  })
+})
+```
+
+- Declare producers and consumers in `wrangler.jsonc`. Give each consumer `max_retries` and a `dead_letter_queue`.
+- Jobs must be safe to run twice.
+- Queue consumers have no request event, so use `withDb` (see `nuxt-database`).
 
 ## Runtime rules
 
-- Workers have no persistent process. Do not cache a Postgres client in module scope. See `nuxt-database` for `useDb` and `withDb`.
+- No filesystem writes, `child_process`, or native addons. Check a new dependency runs on Workers before adding it.
+- Do not cache a Postgres client in module scope (see `nuxt-database`).
+- Work that may finish after the response: `event.waitUntil(promise)`.
+- CPU time and subrequests per request are limited. Batch database queries and avoid N+1 loops.
 
-- Bindings (`KV`, `R2`, `HYPERDRIVE`, `DB`) come from `event.context.cloudflare.env` in handlers. Wrap access in a `server/utils` helper with a local fallback for `nuxt dev`.
-- No filesystem writes, no `child_process`, no native addons. Check new deps work on Workers before adding them. For S3/R2 signing use `aws4fetch`, not the AWS SDK.
-- Long work after the response: `event.waitUntil(promise)`.
-- CPU and subrequest limits apply. Batch DB queries, avoid N+1 loops.
+## Env and secrets
 
+- Text config is `NUXT_*` env vars. Locally in `.env`, in production as Worker vars or secrets.
+- Secrets: `wrangler secret put NAME`. Never put them in `wrangler.jsonc` `vars`.
+- `keep_vars: true` keeps vars set in the dashboard when deploying.
 
+## Scripts
 
-## Commands
+| Script | Command |
+|--------|---------|
+| `preview:cf` | `nuxt build && wrangler dev -c .output/server/wrangler.json` |
+| `deploy` | `nuxt build && wrangler deploy -c .output/server/wrangler.json` |
 
-- Local Worker preview: `pnpm build && wrangler --cwd .output dev --local` (or the project's `preview:cf` script).
-- Deploy: use the project's `deploy` / `cdeploy` / `deploy:prod` script. It usually runs migrations first. Never run `wrangler deploy` or remote D1 migrations without the user asking.
-- Secrets: `wrangler secret put NAME`. Never commit them to `wrangler.toml` `[vars]`.
-
+- Point wrangler at the generated `.output/server/wrangler.json`, which has the built Worker, assets, and merged config. The root `wrangler.jsonc` alone is not deployable.
+- Run migrations separately (see `nuxt-database`).
+- Never run `deploy`, `wrangler deploy`, or remote migrations unless the user asks.
