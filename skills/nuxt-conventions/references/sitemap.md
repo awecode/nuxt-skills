@@ -65,7 +65,7 @@ export default defineNuxtConfig({
 })
 ```
 
-On Workers, also add `SITEMAP_REFRESH_CRON` to the cron triggers (see `nuxt-cloudflare`). The R2 bucket needs a binding named `R2` and a public URL.
+On Workers, the `nitro:config` hook from `nuxt-cloudflare` adds the cron trigger. The R2 bucket needs a binding named `R2` and a public URL.
 
 ## XML builders
 
@@ -432,15 +432,14 @@ Writes the XML to `.sitemap-out/` (add it to `.gitignore`) without uploading. Ru
 import 'dotenv/config'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
-import { drizzle } from 'drizzle-orm/node-postgres'
-import * as schema from '~~/server/db/schema'
+import { createDbClient } from '~~/server/utils/db'
 import { buildSitemapFiles } from '../server/utils/sitemapPublish'
 import { SITEMAP_INDEX_KEY } from '../server/utils/sitemapUrls'
 
 const outDir = resolve(process.cwd(), '.sitemap-out')
 
-// CLI scripts run outside Nuxt, so they build their own client from the env.
-const db = drizzle({ connection: process.env.NUXT_DATABASE_URL!, schema, casing: 'snake_case' })
+// CLI scripts run outside Nuxt, so they pass the database URL.
+const db = createDbClient({ url: process.env.NUXT_DATABASE_URL })
 
 async function main() {
   const result = await buildSitemapFiles(db)

@@ -205,7 +205,7 @@ export const useConfirm = () => {
 
 - `server/tasks/<group>/<name>.ts` with `defineTask`, enabled with `nitro.experimental.tasks`.
 - Schedule in config: `nitro.scheduledTasks: { '0 * * * *': ['group:name'] }`. Put it inside `$production` when the cron should not run in dev.
-- On Workers, every cron also needs a trigger. See `nuxt-cloudflare`.
+- On Workers, every cron also needs a Cron Trigger. The `nitro:config` hook in `nuxt-cloudflare` adds them from `scheduledTasks`.
 
 
 

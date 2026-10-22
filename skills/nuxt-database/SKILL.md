@@ -55,13 +55,14 @@ function connectionString(event?: H3Event) {
   return url
 }
 
-// A new pool and Drizzle client. Prefer useDb (requests) or withDb (tasks, queues).
-export function createDbClient(event?: H3Event) {
+// A new pool and Drizzle client. Prefer useDb (requests) or withDb (tasks,
+// queues). CLI scripts pass `url`, since they run outside Nuxt.
+export function createDbClient(options: { event?: H3Event, url?: string } = {}) {
   // Short idle timeout: a pool that is somehow not closed gives its
   // connections back quickly. Timeouts make a stalled connection or query
   // fail with an error instead of hanging until Workers kills the request.
   const pool = new pg.Pool({
-    connectionString: connectionString(event),
+    connectionString: options.url ?? connectionString(options.event),
     max: 5,
     idleTimeoutMillis: 1000,
     connectionTimeoutMillis: 5000,
@@ -75,7 +76,7 @@ export type DbTransaction = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 // The request's database. Several calls in one request share one pool.
 export function useDb(event: H3Event = useEvent()): Db {
-  event.context.db ??= createDbClient(event)
+  event.context.db ??= createDbClient({ event })
   return event.context.db
 }
 
@@ -121,7 +122,19 @@ export default defineNitroPlugin((nitroApp) => {
 - `useDb()` without an argument needs `nitro.experimental.asyncContext: true`. Otherwise pass the event: `useDb(event)`.
 - `useCloudflareEnv` is the binding accessor from `nuxt-cloudflare`.
 - In handlers, call `useDb()`. In tasks and queue consumers, use `withDb(db => ...)`. Functions shared by both take `db: Db` as an argument.
-- CLI scripts run outside Nuxt and build their own client from `process.env.NUXT_DATABASE_URL`, then call `db.$client.end()` when done. Do not create `drizzle()` anywhere else.
+- CLI scripts (seeds, generators) run outside Nuxt, so they pass the URL and close the pool when done. Importing `server/utils/db.ts` from a script is safe: Nuxt helpers are only called inside the functions.
+
+  ```ts
+  const db = createDbClient({ url: process.env.NUXT_DATABASE_URL })
+  try {
+    // ...
+  }
+  finally {
+    await db.$client.end()
+  }
+  ```
+
+- Every Drizzle client comes from `createDbClient`. Do not call `drizzle()` anywhere else.
 
 
 
@@ -148,21 +161,31 @@ export default defineNitroPlugin((nitroApp) => {
 
 The D1 binding is not a socket, so one client per isolate is fine.
 
+Locally, prefer wrangler's D1: with the Cloudflare preset at the top level of `nuxt.config.ts`, `nuxt dev` gets a local D1 binding. Projects without a top-level preset have no binding in dev and fall back to a SQLite file through libsql.
+
 ```ts
 // server/utils/db.ts
-import { drizzle } from 'drizzle-orm/d1'
+import { drizzle as drizzleD1 } from 'drizzle-orm/d1'
+import { drizzle as drizzleLibsql } from 'drizzle-orm/libsql'
+import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core'
 import * as schema from '~~/server/db/schema'
 
-let _db: ReturnType<typeof createDbClient> | undefined
+export type Db = BaseSQLiteDatabase<'async', unknown, typeof schema>
 
-function createDbClient() {
-  const binding = useCloudflareEnv().DB
-  if (!binding)
-    throw new Error('D1 binding DB is not configured.')
-  return drizzle(binding, { schema, casing: 'snake_case' })
+let _db: Db | undefined
+
+// The D1 binding, else a SQLite file through libsql
+// (NUXT_DATABASE_URL=file:./server/db/db.sqlite). Scripts pass `url`.
+export function createDbClient(options: { url?: string } = {}): Db {
+  const binding = options.url ? undefined : useCloudflareEnv().DB
+  if (binding)
+    return drizzleD1(binding, { schema, casing: 'snake_case' })
+
+  const url = options.url ?? useRuntimeConfig().databaseUrl
+  if (!url)
+    throw new Error('No database configured. Add the D1 binding DB or set NUXT_DATABASE_URL.')
+  return drizzleLibsql(url, { schema, casing: 'snake_case' })
 }
-
-export type Db = ReturnType<typeof createDbClient>
 
 export function useDb(): Db {
   _db ??= createDbClient()
@@ -171,7 +194,7 @@ export function useDb(): Db {
 ```
 
 - `useDb()` always returns a client or throws. Never return `undefined`.
-- With the Cloudflare preset at the top level of `nuxt.config.ts`, `nuxt dev` gets a local D1 from wrangler. Apply migrations to it with `db:migrate:d1:local`.
+- Local D1: apply migrations with `db:migrate:d1:local`. Local libsql file: apply them with `db:migrate` (`drizzle-kit migrate` with `dialect: 'sqlite'` and the file URL).
 
 ```jsonc
 // wrangler.jsonc
@@ -193,7 +216,10 @@ export function useDb(): Db {
 - `casing: 'snake_case'` in both `drizzle()` and `drizzle.config.ts`. Write camelCase keys and no column names: `twitterProfile: text()`, not `text('twitter_profile')`.
 - Define `relations()` next to the tables they relate.
 - Timestamps: `createdAt: timestamp().notNull().defaultNow()` and `updatedAt: timestamp().notNull().defaultNow().$onUpdate(() => new Date())`.
-- Postgres 18 ids: `id: uuid().primaryKey().default(sql\`uuidv7())`. Older Postgres needs ids generated in the app.
+- Ids: use UUIDv7 for any table whose ids could be guessed or enumerated from outside: users, orders, payments, invoices, anything in a public URL or API. Use integer ids for internal and lookup tables.
+  - Postgres 18: ``id: uuid().primaryKey().default(sql`uuidv7()`)``.
+  - Older Postgres: generate it in the app with the `uuid` package: `id: uuid().primaryKey().$defaultFn(() => uuidv7())` (`import { v7 as uuidv7 } from 'uuid'`).
+  - D1 and SQLite: the same, stored as text: `id: text().primaryKey().$defaultFn(() => uuidv7())`.
 
 
 

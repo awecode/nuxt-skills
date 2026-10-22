@@ -28,12 +28,10 @@ better-auth is built on top of `useDb(event)`, so it shares the request's databa
 ```ts
 // layers/auth/server/utils/auth.ts
 import { betterAuth } from 'better-auth'
-import { drizzle } from 'drizzle-orm/node-postgres'
 import { getRequestURL } from 'h3'
 import type { H3Event } from 'h3'
-import * as schema from '~~/server/db/schema'
 import type { Db } from '~~/server/utils/db'
-import { useDb } from '~~/server/utils/db'
+import { createDbClient, useDb } from '~~/server/utils/db'
 import { createAuthConfig } from './auth.config'
 
 export const createBetterAuth = (db: Db, event?: H3Event) => betterAuth({
@@ -44,7 +42,7 @@ export const createBetterAuth = (db: Db, event?: H3Event) => betterAuth({
 // The better-auth CLI (`pnpm auth:generate`) imports this module outside Nitro.
 const isAuthSchemaCommand = process.argv.some(arg => arg === 'generate')
 export const auth = isAuthSchemaCommand
-  ? createBetterAuth(drizzle({ connection: process.env.NUXT_DATABASE_URL!, schema, casing: 'snake_case' }))
+  ? createBetterAuth(createDbClient({ url: process.env.NUXT_DATABASE_URL }))
   : undefined!
 
 // Pass the event when calling from code outside Nitro's async context,

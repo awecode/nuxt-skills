@@ -19,10 +19,6 @@ export default defineNuxtConfig({
     cloudflare: {
       deployConfig: true,
       nodeCompat: true,
-      wrangler: {
-        // Every nitro.scheduledTasks key, from every layer
-        triggers: { crons: ['0 * * * *', '0 */3 * * *'] },
-      },
     },
     rollupConfig: {
       external: ['pg-native', 'cloudflare:sockets'],
@@ -37,12 +33,22 @@ export default defineNuxtConfig({
       entry: fileURLToPath(new URL('./server/cloudflare-entry.ts', import.meta.url)),
     },
   },
+  hooks: {
+    // Workers only runs a scheduled task when a Cron Trigger with the same
+    // expression exists, and Nitro does not add them. Build the list from
+    // every scheduledTasks key, including layers and $production.
+    'nitro:config'(nitroConfig) {
+      nitroConfig.cloudflare ??= {}
+      nitroConfig.cloudflare.wrangler ??= {}
+      nitroConfig.cloudflare.wrangler.triggers = { crons: Object.keys(nitroConfig.scheduledTasks ?? {}) }
+    },
+  },
 })
 ```
 
 - Spell the preset `cloudflare-module`. `nitro.preset` wins over `NITRO_PRESET`, so do not set the env var in scripts.
 - `deployConfig: true` makes the build write `.output/server/wrangler.json`. It merges `wrangler.jsonc` with `nitro.cloudflare.wrangler` and sets `main`, `assets`, and `nodejs_compat` itself. Do not set `main` or `assets` in `wrangler.jsonc`.
-- Nitro does not create cron triggers from `scheduledTasks`. List every cron in `nitro.cloudflare.wrangler.triggers.crons` (or `triggers.crons` in `wrangler.jsonc`), or the task never runs in production.
+- Nitro does not create Cron Triggers from `scheduledTasks`. The `nitro:config` hook above does, so a new task only needs its `scheduledTasks` entry. Do not also list `triggers` in `wrangler.jsonc`: the two lists are merged, which duplicates crons.
 - Wrangler must be a dev dependency: `nuxt dev` uses it for local bindings.
 
 ### wrangler.jsonc

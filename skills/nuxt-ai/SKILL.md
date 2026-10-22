@@ -19,7 +19,7 @@ Both go through Cloudflare AI Gateway when a gateway id is set, for logging, cac
 runtimeConfig: {
   ai: {
     model: '', // NUXT_AI_MODEL, chat model, e.g. gemini-2.5-flash-lite
-    apiKey: '', // NUXT_AI_API_KEY, Google (Vertex) API key for chat
+    vertexApiKey: '', // NUXT_AI_VERTEX_API_KEY, Google Cloud Vertex AI API key (not an AI Studio key)
     gatewayId: '', // NUXT_AI_GATEWAY_ID
     vertexProjectId: '', // NUXT_AI_VERTEX_PROJECT_ID
     vertexLocation: 'global', // NUXT_AI_VERTEX_LOCATION
@@ -123,13 +123,13 @@ import { createGeminiChat } from '@tanstack/ai-gemini'
 // Gemini on Vertex, through AI Gateway when a gateway id is set.
 export function createChatAdapter(options: { skipCache?: boolean } = {}) {
   const { ai, cloudflare } = useRuntimeConfig()
-  if (!ai.apiKey || !ai.model)
-    throw createError({ statusCode: 500, statusMessage: 'NUXT_AI_API_KEY and NUXT_AI_MODEL must be set.' })
+  if (!ai.vertexApiKey || !ai.model)
+    throw createError({ statusCode: 500, statusMessage: 'NUXT_AI_VERTEX_API_KEY and NUXT_AI_MODEL must be set.' })
 
   // The gateway's Vertex route needs the projects/<id>/locations/<loc> path,
   // which @google/genai only builds when a project is set.
   const viaGateway = Boolean(ai.gatewayId && ai.vertexProjectId && cloudflare.accountId && cloudflare.token)
-  return createGeminiChat(ai.model as (typeof GEMINI_MODELS)[number], ai.apiKey, {
+  return createGeminiChat(ai.model as (typeof GEMINI_MODELS)[number], ai.vertexApiKey, {
     vertexai: true,
     project: ai.vertexProjectId,
     location: ai.vertexLocation,
