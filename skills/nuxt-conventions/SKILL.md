@@ -1,7 +1,7 @@
 ---
-name: nuxt-conventions
+
+## name: nuxt-conventions
 description: Core conventions for Awecode Nuxt 4 apps (pnpm, layers, Drizzle, Tailwind v4, Nuxt UI, Lucide, Zod, @nuxt/eslint, no semicolons). Covers project setup, nuxt.config, layers, package scripts, code style, data fetching, forms, Nuxt UI, SEO and JSON-LD, background tasks, and testing. Use for any work in a Nuxt project. For database, auth, Cloudflare, or AI work, also load nuxt-database, nuxt-auth, nuxt-cloudflare, or nuxt-ai.
----
 
 # Nuxt Stack and Conventions
 
@@ -16,6 +16,8 @@ description: Core conventions for Awecode Nuxt 4 apps (pnpm, layers, Drizzle, Ta
 - S3-compatible object storage (R2 on Workers).
 - Deploy to Cloudflare Workers. See `nuxt-cloudflare`.
 - Shared state with `useState`. No Pinia stores.
+
+
 
 ## Project setup
 
@@ -38,12 +40,14 @@ description: Core conventions for Awecode Nuxt 4 apps (pnpm, layers, Drizzle, Ta
 - Add heavy client deps that cause dev reload loops to `vite.optimizeDeps.include`.
 - Do not hand-edit `.nuxt/`, `.output/`, or generated migrations.
 
+
+
 ## Layers
 
 - Files under `layers/*` are auto-registered. Keep each layer's `nuxt.config.ts` minimal: `$meta: { name }` plus layer-specific `runtimeConfig` or `nitro.scheduledTasks`.
 - Put each feature (pages, components, API, schema) in its own layer instead of spreading it across root directories.
 - Aliases: `~` = `app/`, `~~` = project root, `#shared`, `#server`, `#layers/<name>`.
-- Remote layers (e.g. `autoadmin`) use a local checkout in dev and a pinned tag in production:
+- Remote layers (e.g. `autoadmin`) may use a local checkout in dev and a pinned tag in production, if local is available.
 
 ```ts
 $development: {
@@ -54,20 +58,24 @@ $production: {
 },
 ```
 
+
+
 ## Package scripts
 
 Use these names. Add any that are missing when you need them.
 
-| Script | Command |
-|--------|---------|
-| `dev` | `nuxt dev` |
-| `build` | `nuxt build` |
-| `preview` | `nuxt preview` |
-| `postinstall` | `nuxt prepare` |
-| `lint` | `eslint .` |
-| `lint:fix` | `eslint . --fix` |
-| `typecheck` | `nuxt typecheck` |
-| `test` | `vitest run` |
+
+| Script        | Command                   |
+| ------------- | ------------------------- |
+| `dev`         | `nuxt dev --host 0.0.0.0` |
+| `build`       | `nuxt build`              |
+| `preview`     | `nuxt preview`            |
+| `postinstall` | `nuxt prepare`            |
+| `lint`        | `eslint .`                |
+| `lint:fix`    | `eslint . --fix`          |
+| `typecheck`   | `nuxt typecheck`          |
+| `test`        | `vitest run`              |
+
 
 Database scripts (`db:generate`, `db:migrate`, `db:migrate:d1`) are in `nuxt-database`. Cloudflare scripts (`preview:cf`, `deploy`) are in `nuxt-cloudflare`.
 
@@ -80,6 +88,8 @@ After edits, run `pnpm lint:fix` and `pnpm typecheck` when the scripts exist.
 - SFCs: `<script setup lang="ts">` first, then `<template>`, then `<style>`.
 - Composables: one per file, named after it (`useConfirm.ts` exports `useConfirm`).
 - Components: PascalCase, grouped in domain folders (`products/`, `orders/`). App chrome uses an `App` prefix (`AppHeader`, `AppFooter`).
+
+
 
 ## Styling
 
@@ -98,6 +108,8 @@ After edits, run `pnpm lint:fix` and `pnpm typecheck` when the scripts exist.
 - Use `@tailwindcss/typography` for content-driven sites.
 - Light-only apps disable color mode with `ui: { colorMode: false }` in `nuxt.config.ts`.
 - Fonts: `@nuxt/fonts`. Declare the family in `@theme` (`--font-sans`) and let the module resolve it.
+
+
 
 ## Data fetching
 
@@ -128,12 +140,16 @@ useSeoMeta({
 - Use `$fetch` for mutations, then `refresh()` the affected `useFetch`.
 - Store persisted user preferences with `useCookie`.
 
+
+
 ## Forms and validation
 
 - A Zod schema used by both a form and an API lives in `shared/schemas/` (or `layers/<name>/shared/schemas/`). Inline it when only one side uses it.
 - Client: `<UForm :schema="schema" :state="state" @submit="onSubmit">` with `UFormField name="..."`.
 - Server: validate every input with `readValidatedBody(event, schema.parse)`, `getValidatedQuery(event, schema.parse)`, and `getValidatedRouterParams(event, schema.parse)`.
 - On failure, show a toast: `useToast().add({ title: 'Could not save', description: message, color: 'error' })`.
+
+
 
 ## Nuxt UI
 
@@ -220,11 +236,15 @@ export function useArticleJsonLd(article: MaybeRefOrGetter<Article | null | unde
 - Sitemaps: `@nuxtjs/sitemap` with `zeroRuntime: true` for static and prerendered sites. Large database-driven sites use a scheduled task that writes the sitemap to R2 (see `nt/layers/sitemap`).
 - `robots.txt` is a static file in `public/`.
 
+
+
 ## Background tasks
 
 - `server/tasks/<group>/<name>.ts` with `defineTask`, enabled with `nitro.experimental.tasks`.
 - Schedule in config: `nitro.scheduledTasks: { '0 * * * *': ['group:name'] }`. Put it inside `$production` when the cron should not run in dev.
 - On Workers, every cron also needs a trigger. See `nuxt-cloudflare`.
+
+
 
 ## Testing
 
@@ -250,3 +270,4 @@ describe('albums', () => {
 
 - Add `browser: true` (with `playwright-core`) only for tests that need a page.
 - Point tests at a throwaway database through an env var (e.g. `NUXT_TEST_DATABASE_URL`), never the dev database.
+
