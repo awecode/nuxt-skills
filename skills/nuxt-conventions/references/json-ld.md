@@ -6,7 +6,7 @@ Rules:
 
 - One `use<Entity>JsonLd` composable per entity type. It takes `MaybeRefOrGetter` inputs so it reacts when data loads.
 - Build plain objects in pure `build*` functions, then emit them in one `useHead({ script: computed(...) })` call.
-- Every page also emits a `BreadcrumbList`.
+- Every page with at least two levels also emits a `BreadcrumbList`. Skip it on the home page.
 - Make every URL absolute with `useRequestURL().origin`.
 - Leave out empty fields with `...(value ? { key: value } : {})` instead of writing `null`.
 - Escape `<` in the JSON so content cannot close the script tag.

@@ -194,7 +194,8 @@ export const useConfirm = () => {
 
 - On each page, use `useSeoMeta` with getters for reactive values. Use `useHead` only for `link` (canonical), `script`, and `htmlAttrs`.
 - Keep site-wide defaults in `app.head` in `nuxt.config.ts`, with a `titleTemplate`.
-- Add JSON-LD to every public page, including a `BreadcrumbList`. Write it by hand in `use<Entity>JsonLd` composables (no SEO module), emit it with `useHead({ script })`, and escape `<` so content cannot close the script tag. Follow the full example in [references/json-ld.md](references/json-ld.md).
+- Add JSON-LD to every public page. Write it by hand in `use<Entity>JsonLd` composables (no SEO module), emit it with `useHead({ script })`, and escape `<` so content cannot close the script tag. Follow the full example in [references/json-ld.md](references/json-ld.md).
+- Emit a JSON-LD `BreadcrumbList` on every page with at least two levels (not the home page), even when the page shows no breadcrumbs. Show a visible breadcrumb (`UBreadcrumb`) only when the hierarchy helps users find their way, e.g. category > subcategory > product, or docs sections. Skip it on flat pages like home, about, or a single article.
 
 - Sitemaps: `@nuxtjs/sitemap` with `zeroRuntime: true` for static and prerendered sites. Large database-driven sites use a scheduled task that writes the sitemap to R2 (see `nt/layers/sitemap`).
 - `robots.txt` is a static file in `public/`.
