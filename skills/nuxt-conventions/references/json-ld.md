@@ -1,6 +1,6 @@
 # JSON-LD composables
 
-Full example, adapted from `nt/layers/article/app/composables/useArticleJsonLd.ts`. Copy the shape for other entities (`useAuthorJsonLd`, `useCategoryJsonLd`, `useProductJsonLd`).
+Full example for an article page. Copy the shape for other entities (`useAuthorJsonLd`, `useCategoryJsonLd`, `useProductJsonLd`).
 
 Rules:
 
