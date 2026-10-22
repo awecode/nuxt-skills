@@ -1,27 +1,49 @@
 # nuxt-skills
 
-Concise agent skills for Awecode Nuxt projects, based on the patterns in `nt`, `ldt/is`, `edusanjal`, `thuprai`, and `da`.
+Agent skills for Awecode Nuxt 4 projects: our stack, conventions, and the code patterns we reuse across projects. They work with Claude Code, Cursor, Codex, and other agents that read `SKILL.md` files.
 
 | Skill | Covers |
 |-------|--------|
-| `nuxt-conventions` | Tech stack, layers, config, code style, Tailwind v4 |
-| `nuxt-data-fetching` | `useFetch` page pattern, errors, SEO, JSON-LD |
-| `nuxt-server-api` | Nitro routes, zod validation, Drizzle, auth wrappers, tasks |
-| `nuxt-cloudflare` | Workers preset, wrangler, Hyperdrive, bindings, crons |
-| `nuxt-ui` | Nuxt UI v4 forms, selects, overlays, icons |
+| `nuxt-conventions` | Core skill. Stack, project setup, layers, package scripts, code style, Tailwind v4, data fetching, forms, Nuxt UI, SEO and JSON-LD, sitemaps, background tasks, testing |
+| `nuxt-database` | Drizzle on Postgres (Hyperdrive) or D1, `useDb` / `withDb` / `createDbClient`, schema per layer, ids, migrations, pagination, Drizzle 1.0 |
+| `nuxt-auth` | better-auth through the vendored `nuxt-better-auth-layer`, `useServerAuth`, API and page protection, `useAuth`, auth schema, env |
+| `nuxt-cloudflare` | Workers preset, `wrangler.jsonc`, `useCloudflareEnv`, KV (`useKv`), R2 and S3 storage, queues, cron triggers, secrets, deploy |
+| `nuxt-ai` | `useAi` for Workers AI calls, chat through AI Gateway with TanStack AI, the `nuxt-tanstack-ai` chat UI |
+
+`nuxt-conventions` applies to any Nuxt work. The others load when a task touches their topic. Longer examples live in each skill's `references/` folder and are read only when needed.
 
 ## Install
 
-Per project:
+With the [skills CLI](https://github.com/vercel-labs/skills), which asks which agents to install for (needs access to the awecode GitHub org):
 
 ```sh
-mkdir -p .cursor/skills && cp -r ../nuxt-skills/skills/* .cursor/skills/
+npx skills add awecode/nuxt-skills
 ```
 
-For all projects:
+Or by hand. Clone the repo once, anywhere:
 
 ```sh
-ln -s ~/pro/nuxt-skills/skills/* ~/.cursor/skills/
+git clone git@github.com:awecode/nuxt-skills.git
 ```
 
-Other agents (Claude Code, Codex): copy into `.claude/skills/` or `.agents/skills/`.
+Then link the skills for every project, or copy them into one project:
+
+| Agent | All projects | One project |
+|-------|--------------|-------------|
+| Claude Code | `~/.claude/skills/` | `.claude/skills/` |
+| Cursor | `~/.cursor/skills/` | `.cursor/skills/` |
+| Codex and others | `~/.agents/skills/` | `.agents/skills/` |
+
+```sh
+# All projects (Claude Code shown): updates arrive with `git pull`
+mkdir -p ~/.claude/skills && ln -s "$PWD"/nuxt-skills/skills/* ~/.claude/skills/
+
+# One project: run from the project root, replacing <path> with the clone
+mkdir -p .claude/skills && cp -r <path>/nuxt-skills/skills/* .claude/skills/
+```
+
+## Editing
+
+- Each skill is `skills/<name>/SKILL.md`. Its frontmatter (`name`, `description`) between the `---` lines is how agents find it. Keep it intact: some markdown formatters rewrite it, so exclude `skills/**/SKILL.md` from them.
+- Keep skills project-independent: no project names or local paths.
+- Write rules, not history. Put long code examples in `references/`.
