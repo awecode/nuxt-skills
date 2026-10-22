@@ -199,7 +199,7 @@ export const useConfirm = () => {
 
 - Sitemaps:
   - Static and prerendered sites: `@nuxtjs/sitemap` with `zeroRuntime: true`.
-  - Large database-driven sites: a `sitemap` layer with a scheduled task (e.g. every 3 hours) that queries the database, builds a sitemap index plus child sitemaps (split at 20,000 URLs, or 1,000 for a Google News sitemap), and uploads them to R2 with `cache-control: public, max-age=3600`. They are served from the R2 public URL, not the Worker. `robots.txt` points to the index: `Sitemap: https://<r2-public-host>/sitemap/sitemap_index.xml`.
+  - Large database-driven sites: a `sitemap` layer with a scheduled task (e.g. every 3 hours) that queries the database, builds a sitemap index plus child sitemaps (split at 20,000 URLs, or 1,000 for a Google News sitemap), and uploads them to R2 with `cache-control: public, max-age=3600`. They are served from the R2 public URL, not the Worker. `robots.txt` points to the index: `Sitemap: https://<r2-public-host>/sitemap/sitemap_index.xml`. Full code in [references/sitemap.md](references/sitemap.md).
 - `robots.txt` is a static file in `public/`.
 
 
