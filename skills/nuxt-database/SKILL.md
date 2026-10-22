@@ -18,7 +18,7 @@ description: Database access in Awecode Nuxt apps with Drizzle ORM on Postgres (
 
 ```
 server/
-├── utils/db.ts          # createDb, useDb, withDb, Db type
+├── utils/db.ts          # createDbClient, useDb, withDb, Db type
 ├── plugins/db.ts        # closes the request's pool (Postgres)
 └── db/
     ├── schema.ts        # core schemas + re-exports every layer's tables
@@ -55,8 +55,8 @@ function connectionString(event?: H3Event) {
   return url
 }
 
-// A new pool. Prefer useDb (requests) or withDb (tasks, queues, scripts).
-export function createDb(event?: H3Event) {
+// A new pool and Drizzle client. Prefer useDb (requests) or withDb (tasks, queues).
+export function createDbClient(event?: H3Event) {
   // Short idle timeout: a pool that is somehow not closed gives its
   // connections back quickly. Timeouts make a stalled connection or query
   // fail with an error instead of hanging until Workers kills the request.
@@ -70,18 +70,18 @@ export function createDb(event?: H3Event) {
   return drizzle({ client: pool, schema, casing: 'snake_case' })
 }
 
-export type Db = ReturnType<typeof createDb>
+export type Db = ReturnType<typeof createDbClient>
 export type DbTransaction = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 // The request's database. Several calls in one request share one pool.
 export function useDb(event: H3Event = useEvent()): Db {
-  event.context.db ??= createDb(event)
+  event.context.db ??= createDbClient(event)
   return event.context.db
 }
 
 // For work outside a request: scheduled tasks, queue consumers.
 export async function withDb<T>(fn: (db: Db) => Promise<T>): Promise<T> {
-  const db = createDb()
+  const db = createDbClient()
   try {
     return await fn(db)
   }
@@ -153,19 +153,19 @@ The D1 binding is not a socket, so one client per isolate is fine.
 import { drizzle } from 'drizzle-orm/d1'
 import * as schema from '~~/server/db/schema'
 
-let _db: ReturnType<typeof createDb> | undefined
+let _db: ReturnType<typeof createDbClient> | undefined
 
-function createDb() {
+function createDbClient() {
   const binding = useCloudflareEnv()?.DB
   if (!binding)
     throw new Error('D1 binding DB is not configured.')
   return drizzle(binding, { schema, casing: 'snake_case' })
 }
 
-export type Db = ReturnType<typeof createDb>
+export type Db = ReturnType<typeof createDbClient>
 
 export function useDb(): Db {
-  _db ??= createDb()
+  _db ??= createDbClient()
   return _db
 }
 ```
@@ -304,5 +304,5 @@ Only for projects already on `drizzle-orm@1`. Do not upgrade a project without a
 
 - Tables use `snakeCase.table('name', { ... })` instead of `pgTable` plus `casing: 'snake_case'`.
 - Relations use `defineRelations(schema, r => ({ ... }))`, passed as `drizzle({ client, relations })` instead of `schema`.
-- Keep the same `createDb`, `useDb`, and `withDb` shape.
+- Keep the same `createDbClient`, `useDb`, and `withDb` shape.
 
