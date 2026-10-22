@@ -1,7 +1,7 @@
 ---
-
-## name: nuxt-conventions
+name: nuxt-conventions
 description: Core conventions for Awecode Nuxt 4 apps (pnpm, layers, Drizzle, Tailwind v4, Nuxt UI, Lucide, Zod, @nuxt/eslint, no semicolons). Covers project setup, nuxt.config, layers, package scripts, code style, data fetching, forms, Nuxt UI, SEO and JSON-LD, background tasks, and testing. Use for any work in a Nuxt project. For database, auth, Cloudflare, or AI work, also load nuxt-database, nuxt-auth, nuxt-cloudflare, or nuxt-ai.
+---
 
 # Nuxt Stack and Conventions
 
