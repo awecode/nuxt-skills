@@ -1,57 +1,89 @@
 ---
 name: nuxt-conventions
-description: Tech stack, project structure, config, layers, and code style for Awecode Nuxt apps (pnpm, Drizzle, SQLite/Postgres, Tailwind v4, Nuxt UI, @nuxt/eslint, no semicolons). Use when starting a Nuxt project, creating or editing files in one, choosing a database or library, adding modules or layers, or touching nuxt.config.ts.
+description: Core conventions for Awecode Nuxt 4 apps (pnpm, layers, Drizzle, Tailwind v4, Nuxt UI, Lucide, Zod, @nuxt/eslint, no semicolons). Covers project setup, nuxt.config, layers, package scripts, code style, data fetching, forms, Nuxt UI, SEO and JSON-LD, background tasks, and testing. Use for any work in a Nuxt project. For database, auth, Cloudflare, or AI work, also load nuxt-database, nuxt-auth, nuxt-cloudflare, or nuxt-ai.
 ---
 
 # Nuxt Stack and Conventions
 
-## General
+## Stack
 
-- Use the latest Nuxt version and follow its conventions.
-- When starting a fresh project, set `compatibilityDate` to today's date.
-- Nuxt scaffolds `app.vue` with `<NuxtWelcome />`. Replace it with `<NuxtPage />`.
+- Latest Nuxt 4. pnpm for packages (without corepack).
+- Drizzle ORM. SQLite (D1 on Workers) for simple sites, Postgres for information systems and larger projects. See `nuxt-database`.
+- Tailwind CSS v4 with the Vite plugin: [Nuxt install guide](https://tailwindcss.com/docs/installation/framework-guides/nuxt).
+- Nuxt UI for apps and larger sites.
+- Icons: Lucide first (ships with Nuxt UI). `simple-icons` for brand logos Lucide lacks. Heroicons is the alternative set.
+- Zod for validation. `@nuxt/fonts` for fonts. `@nuxt/image` for images.
+- S3-compatible object storage (R2 on Workers).
+- Deploy to Cloudflare Workers. See `nuxt-cloudflare`.
+- Shared state with `useState`. No Pinia stores.
+
+## Project setup
+
+- On a new project, set `compatibilityDate` to today's date.
+- Replace the scaffolded `<NuxtWelcome />`. With Nuxt UI, `app.vue` is:
+
+```vue
+<template>
+  <UApp>
+    <NuxtLayout>
+      <NuxtPage />
+    </NuxtLayout>
+  </UApp>
+</template>
+```
+
 - Put environment overrides in `$development` / `$production`, not in `process.env.NODE_ENV` ternaries.
+- `runtimeConfig` groups map to `NUXT_*` env vars: `runtimeConfig.s3.bucketName` is `NUXT_S3_BUCKET_NAME`. Writing `process.env.NUXT_X ?? ''` as the default is allowed. Keep a `.env.example` with every variable.
 - Auto-imports cover `app/composables`, `app/utils`, `server/utils`, and `shared/utils`. Do not import from them manually.
-- Use `useState` composables for shared state.
 - Add heavy client deps that cause dev reload loops to `vite.optimizeDeps.include`.
 - Do not hand-edit `.nuxt/`, `.output/`, or generated migrations.
-- `process.env` only in `server/utils/db.ts`-style bootstrap code and CLI scripts.
-- Prefer validating input on server API: `readValidatedBody(event, schema.parse)`, `getValidatedQuery(event, schema.parse)`, `getValidatedRouterParams(event, schema.parse)`.
-- Schemas shared between server and client (API and forms) live in `shared/schemas/` and are imported by both `UForm` and the handler.
-- Background jobs: `server/tasks/<group>/<name>.ts` with `defineTask`, enabled via `nitro.experimental.tasks`. Schedule in config: `nitro.scheduledTasks: { '0 * * * *': ['group:name'] }` (inside `$production` when cron should not run in dev).
-
-
-
-## Tech Stack
-
-- pnpm for package management (without corepack)
-- SQLite for simple websites and small projects
-- Postgres for information systems and larger projects
-- Drizzle ORM
-- Latest Tailwind CSS with the Vite plugin: [Nuxt install guide](https://tailwindcss.com/docs/installation/framework-guides/nuxt)
-- Nuxt UI for information systems and larger websites
-- S3 or S3-compatible object storage
-- Lucide icons
-- Zod
-
-On Cloudflare Workers, production uses D1 in place of SQLite, and Postgres through Hyperdrive.
 
 ## Layers
 
-- Files under `layers/*` are auto-registered. Keep each layer config minimal, usually `$meta: { name }` plus layer-specific `runtimeConfig` or `nitro.scheduledTasks`.
-- Put each feature (pages, API, schema, components) in its own layer instead of spreading it across root directories.
-- Remote layers: `extends: [['github:awecode/<repo>#<tag>', { install: true }]]`. Pin a tag in production.
+- Files under `layers/*` are auto-registered. Keep each layer's `nuxt.config.ts` minimal: `$meta: { name }` plus layer-specific `runtimeConfig` or `nitro.scheduledTasks`.
+- Put each feature (pages, components, API, schema) in its own layer instead of spreading it across root directories.
 - Aliases: `~` = `app/`, `~~` = project root, `#shared`, `#server`, `#layers/<name>`.
+- Remote layers (e.g. `autoadmin`) use a local checkout in dev and a pinned tag in production:
 
+```ts
+$development: {
+  extends: ['../autoadmin/.playground'],
+},
+$production: {
+  extends: [['github:awecode/autoadmin#v1.3.6', { install: true }]],
+},
+```
 
+## Package scripts
 
-## Style
+Use these names. Add any that are missing when you need them.
 
-- `@nuxt/eslint` with `stylistic: { quotes: 'single', semi: false }`. 2-space indent, trailing commas, no semicolons.
-- `eslint.config.mjs` uses `withNuxt(...)`. `vue/multi-word-component-names` is off.
-- Always use `<script setup lang="ts">`. Order: template, script, style.
-- Run `pnpm lint:fix` (or `pnpm eslint . --fix`) after edits when the script exists.
-- Tailwind v4 via `@tailwindcss/vite` and `app/assets/css/main.css`:
+| Script | Command |
+|--------|---------|
+| `dev` | `nuxt dev` |
+| `build` | `nuxt build` |
+| `preview` | `nuxt preview` |
+| `postinstall` | `nuxt prepare` |
+| `lint` | `eslint .` |
+| `lint:fix` | `eslint . --fix` |
+| `typecheck` | `nuxt typecheck` |
+| `test` | `vitest run` |
+
+Database scripts (`db:generate`, `db:migrate`, `db:migrate:d1`) are in `nuxt-database`. Cloudflare scripts (`preview:cf`, `deploy`) are in `nuxt-cloudflare`.
+
+After edits, run `pnpm lint:fix` and `pnpm typecheck` when the scripts exist.
+
+## Code style
+
+- `@nuxt/eslint` with `withNuxt(...)` in `eslint.config.mjs` and `eslint: { config: { stylistic: { quotes: 'single', semi: false } } }`. 2-space indent, single quotes, no semicolons, trailing commas. Turn off `vue/multi-word-component-names`.
+- `withNuxt(antfu({ ... }))` is also accepted. Follow the project's existing config.
+- SFCs: `<script setup lang="ts">` first, then `<template>`, then `<style>`.
+- Composables: one per file, named after it (`useConfirm.ts` exports `useConfirm`).
+- Components: PascalCase, grouped in domain folders (`products/`, `orders/`). App chrome uses an `App` prefix (`AppHeader`, `AppFooter`).
+
+## Styling
+
+`app/assets/css/main.css`:
 
 ```css
 @import 'tailwindcss';
@@ -60,15 +92,20 @@ On Cloudflare Workers, production uses D1 in place of SQLite, and Postgres throu
 @plugin "@tailwindcss/typography";
 ```
 
-Drop the `@nuxt/ui` import in projects without Nuxt UI. Add an `@source` line for any layer or `shared/` folder that contains class names. Put theme tokens in `@theme`, not `tailwind.config.ts`. Install and use `@tailwindcss/typography` for content-driven sites.
+- Drop the `@nuxt/ui` import in projects without Nuxt UI.
+- Add an `@source` line for any layer or `shared/` folder that contains class names.
+- Put theme tokens (brand color scale, fonts) in `@theme`, not `tailwind.config.ts`.
+- Use `@tailwindcss/typography` for content-driven sites.
+- Light-only apps disable color mode with `ui: { colorMode: false }` in `nuxt.config.ts`.
+- Fonts: `@nuxt/fonts`. Declare the family in `@theme` (`--font-sans`) and let the module resolve it.
 
-## Page pattern
+## Data fetching
 
 ```vue
 <script setup lang="ts">
-const slug = useRoute().params.slug as string
+const route = useRoute()
 
-const { data: album, error } = await useFetch(`/api/album/${encodeURIComponent(slug)}`)
+const { data: album, error } = await useFetch(() => `/api/albums/${encodeURIComponent(route.params.slug as string)}`)
 
 if (error.value) {
   throw createError({
@@ -85,30 +122,131 @@ useSeoMeta({
 </script>
 ```
 
-- For reactive params, pass a ref, getter, or computed so the request refetches, e.g. `useFetch('/api/items', { query: { page } })` where `page` is a ref.
+- Use `useFetch` for reads in every app, including client-only dashboards. Never `await $fetch` directly in `<script setup>`.
+- For reactive params, pass a getter, ref, or computed so the request refetches: `useFetch('/api/items', { query: { page } })`.
+- Wrap fetches reused across pages in a composable with an explicit `key`.
+- Use `$fetch` for mutations, then `refresh()` the affected `useFetch`.
 - Store persisted user preferences with `useCookie`.
 
+## Forms and validation
 
-
-## SEO and head
-
-- On each page, use `useSeoMeta` with getters for reactive values. Use `useHead` only for `link`, `script`, and `htmlAttrs`.
-- Keep site-wide defaults in `app.head` in `nuxt.config.ts`, usually with a `titleTemplate`.
-- Add appropriate JSON-LD structured data to every public page, including a `BreadcrumbList`.
-
-
-
-## Database (Drizzle + Postgres)
-
-- Get the client with the auto-imported `useDb()` (`server/utils/db.ts` or `layers/base/server/utils/db.ts`). Never create a new `drizzle()` elsewhere.
-- Schema in `server/db/schema.ts` (layers may define their own `schema.ts` that the root re-exports). Drizzle 0.x uses `casing: 'snake_case'`: write camelCase TS keys, no manual column names. Drizzle 1.0 and above use `snakeCase.table`.
-- Prefer the query builder (`select/insert/update/delete` with `eq`, `and`, `inArray`) and `.returning()`. Use `db.transaction` for multi-table writes.
-- Migrations: edit the schema, then `pnpm db:generate`, review the SQL, then `pnpm db:migrate`. Never hand-edit generated migration files or `meta/` snapshots.
+- A Zod schema used by both a form and an API lives in `shared/schemas/` (or `layers/<name>/shared/schemas/`). Inline it when only one side uses it.
+- Client: `<UForm :schema="schema" :state="state" @submit="onSubmit">` with `UFormField name="..."`.
+- Server: validate every input with `readValidatedBody(event, schema.parse)`, `getValidatedQuery(event, schema.parse)`, and `getValidatedRouterParams(event, schema.parse)`.
+- On failure, show a toast: `useToast().add({ title: 'Could not save', description: message, color: 'error' })`.
 
 ## Nuxt UI
 
-- Reuse Zod schema in forms and API to enable both client and server-side validation
-- Nuxt UI v4+ uses `UFormField`, not `UFormGroup`.
-- Set `label-key` / `value-key` in USelect components if needed.
-- Narrow trigger with long labels: `:ui="{ content: 'min-w-fit' }"`.
+- Nuxt UI v4 uses `UFormField`, not `UFormGroup`.
+- `app/app.config.ts` sets `ui.colors.primary` and `ui.colors.neutral`. v4 inputs are `inline-flex` and shrink to content, so make them full width:
 
+```ts
+export default defineAppConfig({
+  ui: {
+    colors: { primary: 'brand', neutral: 'slate' },
+    input: { slots: { root: 'w-full' } },
+    textarea: { slots: { root: 'w-full' } },
+    select: { slots: { base: 'w-full' } },
+    selectMenu: { slots: { base: 'w-full' } },
+    formField: { slots: { root: 'w-full' } },
+  },
+})
+```
+
+- `USelect` / `USelectMenu`:
+  - `v-model` holds the item's value, not the whole item object.
+  - Set `label-key` / `value-key` when items are objects. Do not use the old `option-attribute` / `value-attribute`.
+  - When items load after the first render, add `:key` tied to the items.
+  - Long labels in a narrow trigger: `:ui="{ content: 'min-w-fit' }"`.
+- Icons: `i-lucide-*` names. Brand logos: `i-simple-icons-*`.
+- Confirm and prompt dialogs open through `useOverlay` and resolve to the answer. Use `UModal v-model:open` for other modals.
+
+```ts
+// app/composables/useConfirm.ts
+import ConfirmModal from '~/components/ConfirmModal.vue'
+
+export const useConfirm = () => {
+  const modal = useOverlay().create(ConfirmModal)
+  return async (props: InstanceType<typeof ConfirmModal>['$props']) =>
+    Boolean(await modal.open(props).result)
+}
+```
+
+`ConfirmModal.vue` wraps `UModal` and emits `close: [confirmed: boolean]`.
+
+## SEO
+
+- On each page, use `useSeoMeta` with getters for reactive values. Use `useHead` only for `link` (canonical), `script`, and `htmlAttrs`.
+- Keep site-wide defaults in `app.head` in `nuxt.config.ts`, with a `titleTemplate`.
+- Add JSON-LD to every public page, including a `BreadcrumbList`. Write it by hand in `use<Entity>JsonLd` composables (no SEO module) and escape `<` so content cannot close the script tag:
+
+```ts
+// app/utils/breadcrumbJsonLd.ts
+export function buildBreadcrumbJsonLd(items: { name: string, path: string }[], origin: string) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    'itemListElement': items.map((item, index) => ({
+      '@type': 'ListItem',
+      'position': index + 1,
+      'name': item.name,
+      'item': new URL(item.path, origin).href,
+    })),
+  }
+}
+
+// app/composables/useArticleJsonLd.ts
+export function useArticleJsonLd(article: MaybeRefOrGetter<Article | null | undefined>) {
+  const { origin } = useRequestURL()
+  useHead({
+    script: computed(() => {
+      const value = toValue(article)
+      if (!value)
+        return []
+      const data = [
+        { '@context': 'https://schema.org', '@type': 'Article', 'headline': value.title /* ... */ },
+        buildBreadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: value.title, path: `/${value.slug}` }], origin),
+      ]
+      return data.map((item, index) => ({
+        type: 'application/ld+json',
+        key: `article-jsonld-${index}`,
+        innerHTML: JSON.stringify(item).replace(/</g, '\\u003c'),
+      }))
+    }),
+  })
+}
+```
+
+- Sitemaps: `@nuxtjs/sitemap` with `zeroRuntime: true` for static and prerendered sites. Large database-driven sites use a scheduled task that writes the sitemap to R2 (see `nt/layers/sitemap`).
+- `robots.txt` is a static file in `public/`.
+
+## Background tasks
+
+- `server/tasks/<group>/<name>.ts` with `defineTask`, enabled with `nitro.experimental.tasks`.
+- Schedule in config: `nitro.scheduledTasks: { '0 * * * *': ['group:name'] }`. Put it inside `$production` when the cron should not run in dev.
+- On Workers, every cron also needs a trigger. See `nuxt-cloudflare`.
+
+## Testing
+
+Vitest with `@nuxt/test-utils/e2e`, which builds the app once and runs it as a real server:
+
+```ts
+// test/e2e/app.test.ts
+import { fileURLToPath } from 'node:url'
+import { $fetch, setup } from '@nuxt/test-utils/e2e'
+import { describe, expect, it } from 'vitest'
+
+await setup({
+  rootDir: fileURLToPath(new URL('../..', import.meta.url)),
+  server: true,
+})
+
+describe('albums', () => {
+  it('lists albums', async () => {
+    expect(await $fetch('/api/albums')).toBeInstanceOf(Array)
+  })
+})
+```
+
+- Add `browser: true` (with `playwright-core`) only for tests that need a page.
+- Point tests at a throwaway database through an env var (e.g. `NUXT_TEST_DATABASE_URL`), never the dev database.
