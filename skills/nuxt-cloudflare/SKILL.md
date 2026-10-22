@@ -93,7 +93,7 @@ Read them through one helper:
 
 ```ts
 // server/utils/cloudflare.ts
-import type { D1Database, Hyperdrive, KVNamespace, Queue, R2Bucket } from '@cloudflare/workers-types'
+import type { Ai, D1Database, Hyperdrive, KVNamespace, Queue, R2Bucket } from '@cloudflare/workers-types'
 import type { H3Event } from 'h3'
 
 // Every binding is optional: callers check the one they need and throw a
@@ -104,6 +104,7 @@ export interface CloudflareEnv {
   KV?: KVNamespace
   R2?: R2Bucket
   JOBS_QUEUE?: Queue
+  AI?: Ai
 }
 
 export function useCloudflareEnv(event?: H3Event): CloudflareEnv {
