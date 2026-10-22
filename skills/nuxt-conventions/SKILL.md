@@ -134,7 +134,7 @@ useSeoMeta({
 </script>
 ```
 
-- Use `useFetch` for reads in every app, including client-only dashboards. Never `await $fetch` directly in `<script setup>`.
+- Use `useFetch` (or `useAsyncData` for non-HTTP work) for reads in every app, including client-only dashboards. Never `await $fetch` at the top level of `<script setup>`: during SSR it runs on the server and again in the browser on hydration, its result is not in the payload, and the server call does not forward the user's cookies.
 - For reactive params, pass a getter, ref, or computed so the request refetches: `useFetch('/api/items', { query: { page } })`.
 - Wrap fetches reused across pages in a composable with an explicit `key`.
 - Use `$fetch` for mutations, then `refresh()` the affected `useFetch`.
