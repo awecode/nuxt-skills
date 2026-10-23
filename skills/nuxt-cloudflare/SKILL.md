@@ -1,6 +1,6 @@
 ---
 name: nuxt-cloudflare
-description: Deploying Awecode Nuxt apps to Cloudflare Workers. Covers the cloudflare-module preset, wrangler.jsonc, bindings through useCloudflareEnv, KV with useKv, R2 and S3 object storage, Hyperdrive and D1 bindings, queues, cron triggers, secrets, Worker runtime limits, and preview and deploy scripts. Use when touching wrangler config, nitro.preset, Cloudflare bindings, KV, R2, queues, crons, deploy scripts, or debugging errors that only happen on Workers.
+description: Deploying Awecode Nuxt apps to Cloudflare Workers. Covers the cloudflare-module preset, wrangler.jsonc, bindings through useCloudflareEnv, KV with useKv, R2 and S3 object storage, Hyperdrive and D1 bindings, queues, cron triggers, secrets, Worker runtime limits, preview and deploy scripts, and opening the preview and Local Explorer from another machine (LAN or Tailscale). Use when touching wrangler config, nitro.preset, Cloudflare bindings, KV, R2, queues, crons, deploy scripts, or debugging errors that only happen on Workers.
 ---
 
 # Nuxt on Cloudflare Workers
@@ -272,9 +272,11 @@ export default defineNitroPlugin((nitroApp) => {
 
 | Script | Command |
 |--------|---------|
-| `preview:cf` | `nuxt build && wrangler dev -c .output/server/wrangler.json` |
+| `preview:cf` | `nuxt build && wrangler dev -c .output/server/wrangler.json --persist-to .wrangler/state` |
 | `deploy` | `nuxt build && wrangler deploy -c .output/server/wrangler.json` |
 
 - Point wrangler at the generated `.output/server/wrangler.json`, which has the built Worker, assets, and merged config. The root `wrangler.jsonc` alone is not deployable.
+- `--persist-to .wrangler/state` makes the preview use the same local D1, KV, and R2 data as `nuxt dev` and local migrations. Without it, wrangler keeps a separate copy under `.output/server/.wrangler`.
+- `preview:cf` also serves Local Explorer (`/cdn-cgi/local/explorer`) for the local data. It only works from localhost. To open the preview and explorer from another machine (LAN or Tailscale), follow [references/remote-preview.md](references/remote-preview.md).
 - Run migrations separately (see `nuxt-database`).
 - Never run `deploy`, `wrangler deploy`, or remote migrations unless the user asks.
