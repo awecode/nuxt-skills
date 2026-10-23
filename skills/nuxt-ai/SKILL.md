@@ -1,16 +1,19 @@
 ---
 name: nuxt-ai
-description: AI features in Awecode Nuxt apps on Cloudflare. Covers useAi for one-shot server calls to Workers AI (summaries, extraction, transcription) through the AI binding, AI Gateway, or REST API, and streaming chat with TanStack AI (Gemini through Cloudflare AI Gateway) plus the nuxt-tanstack-ai chat UI layer, tools, and config. Use when adding or changing AI calls, chat endpoints, chat UI, model choice, or AI Gateway settings.
+description: AI features in Awecode Nuxt apps on Cloudflare. Covers useAi for one-shot Workers AI calls (binding, AI Gateway, or REST), useVertex for Gemini on Vertex AI (full Vertex through AI Gateway with stored credentials, or Vertex express mode with an API key) including TTS with custom voices, and streaming chat with TanStack AI plus the nuxt-tanstack-ai chat UI layer, tools, and config. Use when adding or changing AI calls, Gemini or Vertex requests, text-to-speech, chat endpoints, chat UI, model choice, or AI Gateway settings.
 ---
 
 # AI
 
-Two kinds of AI work:
+Three kinds of AI work, each with its own helper. Do not mix them:
 
-- **One-shot calls** on the server (summarize a document, extract fields, transcribe audio): `useAi().run(model, params)` on Workers AI.
+- **Workers AI models** (`@cf/...`: embeddings, transcription, open LLMs): `useAi().run(model, params)`.
+- **Gemini on Vertex AI** (one-shot text, JSON, TTS): `useVertex().generateContent(model, body)`. Gemini is not a Workers AI model, and its request and response shapes differ, so it never goes through `useAi`.
 - **Streaming chat** with a UI: a TanStack AI route plus the `Chat` component from the `nuxt-tanstack-ai` layer.
 
-Both should go through Cloudflare AI Gateway (logging, caching, rate limits). `useAi` does when a gateway id is set. For chat, see [Server route](#server-route).
+Projects that already use TanStack AI may call Workers AI through `@tanstack/ai-cloudflare` instead of `useAi`.
+
+Use Cloudflare AI Gateway (logging, caching, rate limits) whenever it is configured.
 
 ## Config
 
@@ -18,8 +21,8 @@ Both should go through Cloudflare AI Gateway (logging, caching, rate limits). `u
 // nuxt.config.ts
 runtimeConfig: {
   ai: {
-    model: '', // NUXT_AI_MODEL, chat model, e.g. gemini-2.5-flash-lite
-    vertexApiKey: '', // NUXT_AI_VERTEX_API_KEY, Vertex AI API key, only for the direct fallback (not an AI Studio key)
+    model: '', // NUXT_AI_MODEL, Gemini model, e.g. gemini-2.5-flash-lite
+    vertexApiKey: '', // NUXT_AI_VERTEX_API_KEY, Vertex AI API key for express mode (not an AI Studio key)
     gatewayId: '', // NUXT_AI_GATEWAY_ID
     vertexProjectId: '', // NUXT_AI_VERTEX_PROJECT_ID
     vertexLocation: 'global', // NUXT_AI_VERTEX_LOCATION
@@ -27,7 +30,7 @@ runtimeConfig: {
   // Shared with the KV HTTP API (see nuxt-cloudflare)
   cloudflare: {
     accountId: '', // NUXT_CLOUDFLARE_ACCOUNT_ID
-    token: '', // NUXT_CLOUDFLARE_TOKEN, needs Workers AI and AI Gateway permissions
+    token: '', // NUXT_CLOUDFLARE_TOKEN, needs Workers AI and AI Gateway Run permissions
   },
 },
 ```
@@ -39,7 +42,7 @@ runtimeConfig: {
 
 Add `AI?: Ai` (from `@cloudflare/workers-types`) to `CloudflareEnv` in `server/utils/cloudflare.ts`.
 
-## useAi: one-shot Workers AI calls
+## useAi: Workers AI calls
 
 Order: the `AI` binding (through the gateway when `gatewayId` is set), else the AI Gateway REST endpoint, else the Workers AI REST API. The REST paths let scripts and plain Node use the same code.
 
@@ -111,23 +114,132 @@ export function useAi() {
 - The params and result shape depend on the model. Read the model's page in the [Workers AI catalog](https://developers.cloudflare.com/workers-ai/models/) before writing the call, and type the result at the call site: `useAi().run<{ response: string }>(model, params)`.
 - Long input must fit the model's context window. Trim or split it before calling instead of letting the request fail.
 
+## useVertex: Gemini on Vertex AI
+
+Route, in order:
+
+1. **Gateway fully configured** (`cloudflare.accountId`, `cloudflare.token`, `ai.gatewayId`, `ai.vertexProjectId`, and the Google service account stored in the gateway under Provider Keys): full Vertex through the gateway. The app holds no Google credential.
+2. **Otherwise, `ai.vertexApiKey` set:** Vertex express mode, straight to Google. It covers Gemini models, not project resources such as custom voices.
+3. **Otherwise:** throw.
+
+Both routes are plain HTTPS, so the same code runs on Workers, in `nuxt dev`, and in Node scripts. The `AI` binding cannot replace the HTTPS gateway call here: tested through a gateway with a stored Vertex service account, `env.AI.gateway(id).run({ provider: 'google-vertex-ai', ... })` reaches Google without the credential (401), and `env.AI.run` does not accept `google-vertex-ai/...` models.
+
+```ts
+// server/utils/vertex.ts
+type GeminiResponse = {
+  candidates?: { content?: { parts?: { text?: string, inlineData?: { data?: string, mimeType?: string } }[] }, finishReason?: string }[]
+  usageMetadata?: { promptTokenCount?: number, candidatesTokenCount?: number, thoughtsTokenCount?: number }
+  error?: { message?: string }
+}
+
+function vertexRequest(model: string, options: { requireProject?: boolean, skipCache?: boolean }) {
+  const { ai, cloudflare } = useRuntimeConfig()
+
+  if (cloudflare.accountId && cloudflare.token && ai.gatewayId && ai.vertexProjectId) {
+    return {
+      url: `https://gateway.ai.cloudflare.com/v1/${cloudflare.accountId}/${ai.gatewayId}/google-vertex-ai/v1/projects/${ai.vertexProjectId}/locations/${ai.vertexLocation}/publishers/google/models/${model}:generateContent`,
+      // No Google credential: the gateway adds the stored service account.
+      headers: {
+        'cf-aig-authorization': `Bearer ${cloudflare.token}`,
+        'x-goog-user-project': ai.vertexProjectId,
+        ...(options.skipCache ? { 'cf-aig-skip-cache': 'true' } : {}),
+      } as Record<string, string>,
+    }
+  }
+
+  if (options.requireProject)
+    throw new Error('This Vertex request needs the AI Gateway: set NUXT_CLOUDFLARE_ACCOUNT_ID, NUXT_CLOUDFLARE_TOKEN, NUXT_AI_GATEWAY_ID and NUXT_AI_VERTEX_PROJECT_ID.')
+
+  if (ai.vertexApiKey) {
+    return {
+      url: `https://aiplatform.googleapis.com/v1beta1/publishers/google/models/${model}:generateContent`,
+      headers: { 'x-goog-api-key': ai.vertexApiKey } as Record<string, string>,
+    }
+  }
+
+  throw new Error('Vertex AI is not configured. Set the AI Gateway fields (NUXT_CLOUDFLARE_ACCOUNT_ID, NUXT_CLOUDFLARE_TOKEN, NUXT_AI_GATEWAY_ID, NUXT_AI_VERTEX_PROJECT_ID), or NUXT_AI_VERTEX_API_KEY.')
+}
+
+export function useVertex() {
+  return {
+    /**
+     * Calls Gemini's generateContent and returns the raw response. Throws on
+     * any failure. Pass `requireProject` for requests express mode cannot
+     * serve, such as TTS with a custom voice.
+     */
+    async generateContent(model: string, body: Record<string, unknown>, options: { requireProject?: boolean, skipCache?: boolean } = {}): Promise<GeminiResponse> {
+      const { url, headers } = vertexRequest(model, options)
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const data = await response.json().catch(() => null) as GeminiResponse | null
+      if (!response.ok || !data)
+        throw new Error(`Vertex AI request failed (${response.status}): ${data?.error?.message || response.statusText}`)
+      return data
+    },
+  }
+}
+```
+
+```ts
+// One-shot JSON
+const data = await useVertex().generateContent(useRuntimeConfig().ai.model, {
+  systemInstruction: { parts: [{ text: system }] },
+  contents: [{ role: 'user', parts: [{ text: input }] }],
+  generationConfig: { temperature: 0.3, responseMimeType: 'application/json' },
+}, { skipCache: true })
+const text = data.candidates?.[0]?.content?.parts?.map(part => part.text ?? '').join('') ?? ''
+const result = summarySchema.parse(JSON.parse(text))
+```
+
+- Never send a Google key to the gateway. With a stored credential, the gateway only adds it when the request carries no provider credential.
+- Pass `{ skipCache: true }` for personal or changing input, as with `useAi`.
+- Validate JSON output with a Zod schema before using it.
+- Usage is in `usageMetadata` (`promptTokenCount`, `candidatesTokenCount`, `thoughtsTokenCount`). Cost tracking, if any, is project code.
+
+### Text-to-speech
+
+TTS is a `generateContent` call with `responseModalities: ['AUDIO']`. The audio is base64 in `candidates[0].content.parts[].inlineData.data`.
+
+```ts
+const voice = 'voice_...' // custom voice id, or a prebuilt name such as 'Kore'
+const custom = voice.startsWith('voice_')
+
+const data = await useVertex().generateContent(ttsModel, {
+  contents: [{ role: 'user', parts: [{ text }] }],
+  generationConfig: {
+    responseModalities: ['AUDIO'],
+    speechConfig: {
+      voiceConfig: custom ? { voice } : { prebuiltVoiceConfig: { voiceName: voice } },
+    },
+  },
+}, { requireProject: custom })
+```
+
+- Custom voices (`voice_...`) belong to a Vertex project, so they need the gateway route: pass `requireProject: true`. Express mode cannot select them.
+- Some TTS models return a WAV file, others raw 16-bit 24 kHz mono PCM. Check for the `RIFF` header and add a WAV header when it is missing.
+- Generate audio in a queue consumer or scheduled task, then store it in R2 (see `nuxt-cloudflare`).
+
 ## Chat
 
 ### Server route
 
-Preferred: Gemini on Vertex through AI Gateway, with the Google service account stored in the gateway (Provider Keys). The app holds no Google credential. Each request goes to the gateway's Vertex endpoint with only the Cloudflare token:
+Chat follows the same route order as [useVertex](#usevertex-gemini-on-vertex-ai).
+
+Gateway fully configured: stream from the gateway's Vertex endpoint with only the Cloudflare token:
 
 ```
 POST https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/google-vertex-ai/v1/projects/<project>/locations/<location>/publishers/google/models/<model>:streamGenerateContent?alt=sse
-Authorization: Bearer <NUXT_CLOUDFLARE_TOKEN>
+cf-aig-authorization: Bearer <NUXT_CLOUDFLARE_TOKEN>
 x-goog-user-project: <project>
 cf-aig-skip-cache: true          (personal prompts)
 ```
 
-- The stock `createGeminiChat` cannot send this: on Workers, `@google/genai` requires a Google key and always adds `x-goog-api-key`. A custom TanStack adapter that calls this endpoint with `fetch` is needed. The `nuxt-tanstack-ai` layer will ship it. Until then, use the direct fallback below.
-- Never send a placeholder Google key through the gateway. The gateway forwards it to Google instead of using the stored credential.
+- The stock `createGeminiChat` cannot send this: on Workers, `@google/genai` requires a Google key and always adds `x-goog-api-key`. A custom TanStack adapter that calls this endpoint with `fetch` is needed. The `nuxt-tanstack-ai` layer will ship it. Until then, use express mode below.
 
-Fallback: Vertex directly with an API key (no gateway):
+Otherwise, with `NUXT_AI_VERTEX_API_KEY`: Vertex express mode, straight to Google:
 
 ```ts
 // server/utils/chatAdapter.ts
