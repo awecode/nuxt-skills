@@ -4,7 +4,7 @@ Agent skills for Awecode Nuxt 4 projects: our stack, conventions, and the code p
 
 | Skill | Covers |
 |-------|--------|
-| `nuxt-conventions` | Core skill. New project (init only), stack choices, config, layers, package scripts, code style, Tailwind v4, data fetching, forms, Nuxt UI, SEO and JSON-LD, sitemaps, background tasks, testing |
+| `nuxt-conventions` | Core skill. New project, stack choices, config, layers, package scripts, code style, Tailwind v4, data fetching, forms, Nuxt UI, SEO and JSON-LD, sitemaps, background tasks, testing |
 | `nuxt-database` | Drizzle on Postgres (Hyperdrive) or D1, `useDb` / `withDb` / `createDbClient`, schema per layer, ids, migrations, pagination, Drizzle 1.0 |
 | `nuxt-auth` | better-auth through the vendored `nuxt-better-auth-layer`, `useServerAuth`, API and page protection, `useAuth`, auth schema, env |
 | `nuxt-cloudflare` | Workers preset, `wrangler.jsonc`, `useCloudflareEnv`, KV (`useKv`), R2 and S3 storage, queues, cron triggers, secrets, deploy |

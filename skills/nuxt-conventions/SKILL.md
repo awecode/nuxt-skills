@@ -1,13 +1,13 @@
 ---
 name: nuxt-conventions
-description: Core conventions for Awecode Nuxt 4 apps. Covers creating a new project (pnpm, nuxi init, nothing else), the preferred choice for each piece of the stack when it is added, nuxt.config, layers, package scripts, code style, Tailwind v4, data fetching, forms, Nuxt UI, SEO and JSON-LD, background tasks, and testing. Use for any work in a Nuxt project. Load nuxt-database, nuxt-auth, nuxt-cloudflare, or nuxt-ai only when the task asks for a database, auth, Cloudflare, or AI.
+description: Core conventions for Awecode Nuxt 4 apps. Covers creating a new project (pnpm, nuxi init, ESLint, and only what the user asks for), the preferred choice for each piece of the stack when it is added, nuxt.config, layers, package scripts, code style, Tailwind v4, data fetching, forms, Nuxt UI, SEO and JSON-LD, background tasks, and testing. Use for any work in a Nuxt project. Load nuxt-database, nuxt-auth, nuxt-cloudflare, or nuxt-ai only when the task asks for a database, auth, Cloudflare, or AI.
 ---
 
 # Nuxt Stack and Conventions
 
 ## New project
 
-When the user asks to set up, init, or scaffold a Nuxt project, do only this:
+When the user asks to set up, init, or scaffold a Nuxt project, do this:
 
 1. Scaffold with the minimal template and pnpm (without corepack):
 
@@ -18,9 +18,11 @@ When the user asks to set up, init, or scaffold a Nuxt project, do only this:
    Never use `-t ui`, even when Nuxt UI is wanted. That starter adds a landing page and extra icon packs. Add Nuxt UI to the minimal app instead.
 2. Set `compatibilityDate` in `nuxt.config.ts` to today's date.
 3. Replace `<NuxtWelcome />` in `app/app.vue` with a plain home page.
-4. Change the `dev` script to `nuxt dev --host 0.0.0.0`. Keep the other scaffolded scripts and add none.
+4. Change the `dev` script to `nuxt dev --host 0.0.0.0`.
+5. Add ESLint: run `pnpm dlx nuxi@latest module add eslint`, then apply the config in [Code style](#code-style), add the `lint` and `lint:fix` scripts, and run `pnpm lint:fix`.
+6. Add whatever else the user asked for (Nuxt UI, a database, Cloudflare, auth, ...), using the choice in [Stack](#stack) and loading the matching skill.
 
-Then stop. Do not load `nuxt-cloudflare`, `nuxt-database`, `nuxt-auth`, or `nuxt-ai`, and do not add their packages. Do not add anything from [Stack](#stack), ESLint, tests, or a `.env.example` either. List what could come next and ask which to add.
+Add nothing beyond that: no other skills, packages, tests, or scripts the user did not ask for. List what could come next and ask which to add.
 
 ## Stack
 
@@ -77,7 +79,7 @@ extends: [['github:awecode/autoadmin#v1.3.6', { install: true }]],
 
 ## Package scripts
 
-Use these names. Add a script only when the current task uses it: adding ESLint adds `lint` and `lint:fix`, adding tests adds `test`.
+Use these names. Add a script only when the current task uses it: adding tests adds `test`.
 
 
 | Script        | Command                   |
@@ -98,7 +100,25 @@ After edits, run `pnpm lint:fix` and `pnpm typecheck` when the scripts exist.
 
 ## Code style
 
-- `@nuxt/eslint` with `withNuxt(...)` in `eslint.config.mjs` and `eslint: { config: { stylistic: { quotes: 'single', semi: false } } }`. 2-space indent, single quotes, no semicolons, trailing commas. Turn off `vue/multi-word-component-names`.
+- `@nuxt/eslint` in every project. 2-space indent, single quotes, no semicolons, trailing commas:
+
+```ts
+// nuxt.config.ts
+eslint: { config: { stylistic: { quotes: 'single', semi: false } } },
+```
+
+```js
+// eslint.config.mjs
+// @ts-check
+import withNuxt from './.nuxt/eslint.config.mjs'
+
+export default withNuxt({
+  rules: {
+    'vue/multi-word-component-names': 'off',
+  },
+})
+```
+
 - `withNuxt(antfu({ ... }))` is also accepted. Follow the project's existing config.
 - SFCs: `<script setup lang="ts">` first, then `<template>`, then `<style>`.
 - Composables: one per file, named after it (`useConfirm.ts` exports `useConfirm`).
