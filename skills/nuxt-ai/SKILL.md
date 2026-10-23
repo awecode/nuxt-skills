@@ -194,7 +194,8 @@ const text = data.candidates?.[0]?.content?.parts?.map(part => part.text ?? '').
 const result = summarySchema.parse(JSON.parse(text))
 ```
 
-- Never send a Google key to the gateway. With a stored credential, the gateway only adds it when the request carries no provider credential.
+- Never send a Google key or other `Authorization` header to the gateway. The gateway adds the stored credential only when the request has none.
+- A 401 `CREDENTIALS_MISSING` from Google through the gateway usually means no Vertex service account is stored in the gateway (Provider Keys).
 - Pass `{ skipCache: true }` for personal or changing input, as with `useAi`.
 - Validate JSON output with a Zod schema before using it.
 - Usage is in `usageMetadata` (`promptTokenCount`, `candidatesTokenCount`, `thoughtsTokenCount`). Cost tracking, if any, is project code.
