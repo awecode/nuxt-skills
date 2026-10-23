@@ -50,6 +50,12 @@ export default defineNuxtConfig({
 - `deployConfig: true` makes the build write `.output/server/wrangler.json`. It merges `wrangler.jsonc` with `nitro.cloudflare.wrangler` and sets `main`, `assets`, and `nodejs_compat` itself. Do not set `main` or `assets` in `wrangler.jsonc`.
 - Nitro does not create Cron Triggers from `scheduledTasks`. The `nitro:config` hook above does, so a new task only needs its `scheduledTasks` entry. Do not also list `triggers` in `wrangler.jsonc`: the two lists are merged, which duplicates crons.
 - Wrangler must be a dev dependency: `nuxt dev` uses it for local bindings.
+- pnpm 11 and later block dependency build scripts, which wrangler's `workerd` needs. Run `pnpm approve-builds`, or allow it in `pnpm-workspace.yaml`:
+
+  ```yaml
+  allowBuilds:
+    workerd: true
+  ```
 
 ### wrangler.jsonc
 
@@ -71,22 +77,30 @@ New projects use `wrangler.jsonc`. Existing `wrangler.toml` projects keep toml.
 
 ### Custom entry
 
-Workers Assets gives 404s the same year-long `Cache-Control` as real files, so a `/_nuxt/` chunk requested during a deploy can stay a 404 in browsers. Wrap Nitro's entry:
+Workers Assets gives 404s the same year-long `Cache-Control` as real files, so a `/_nuxt/` chunk requested during a deploy can stay a 404 in browsers. Wrap Nitro's entry.
+
+Add `nitropack` as a direct dependency (`pnpm add nitropack`, same major as Nuxt's): pnpm does not hoist it, so the import below does not resolve or typecheck without it. Nitro's handler uses the `@cloudflare/workers-types` `Request`, `Headers`, and `Response`, which clash with the DOM types, hence the casts:
 
 ```ts
 // server/cloudflare-entry.ts
 import nitroWorker from 'nitropack/presets/cloudflare/runtime/cloudflare-module'
 
+const fetchWorker = nitroWorker.fetch
+
 // Nitro's Worker entry, except a missing `/_nuxt/*` file is never cached.
 export default {
   ...nitroWorker,
   async fetch(request: Request, env: unknown, context: unknown) {
-    const response = await nitroWorker.fetch(request, env, context)
+    if (!fetchWorker)
+      throw new Error('Nitro Worker fetch is missing')
+
+    const response = await fetchWorker(request as never, env as never, context as never)
     if (response.status !== 404 || !new URL(request.url).pathname.startsWith('/_nuxt/'))
       return response
-    const headers = new Headers(response.headers)
+
+    const headers = new Headers(response.headers as unknown as HeadersInit)
     headers.set('Cache-Control', 'no-store')
-    return new Response(response.body, { status: 404, headers })
+    return new Response(response.body as BodyInit | null, { status: 404, headers })
   },
 }
 ```

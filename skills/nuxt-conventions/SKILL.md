@@ -1,28 +1,46 @@
 ---
 name: nuxt-conventions
-description: Core conventions for Awecode Nuxt 4 apps (pnpm, layers, Drizzle, Tailwind v4, Nuxt UI, Lucide, Zod, @nuxt/eslint, no semicolons). Covers project setup, nuxt.config, layers, package scripts, code style, data fetching, forms, Nuxt UI, SEO and JSON-LD, background tasks, and testing. Use for any work in a Nuxt project. For database, auth, Cloudflare, or AI work, also load nuxt-database, nuxt-auth, nuxt-cloudflare, or nuxt-ai.
+description: Core conventions for Awecode Nuxt 4 apps. Covers creating a new project (pnpm, nuxi init, nothing else), the preferred choice for each piece of the stack when it is added, nuxt.config, layers, package scripts, code style, Tailwind v4, data fetching, forms, Nuxt UI, SEO and JSON-LD, background tasks, and testing. Use for any work in a Nuxt project. Load nuxt-database, nuxt-auth, nuxt-cloudflare, or nuxt-ai only when the task asks for a database, auth, Cloudflare, or AI.
 ---
 
 # Nuxt Stack and Conventions
 
+## New project
+
+When the user asks to set up, init, or scaffold a Nuxt project, do only this:
+
+1. Scaffold with the minimal template and pnpm (without corepack):
+
+   ```sh
+   pnpm dlx nuxi@latest init <dir> -t minimal --packageManager pnpm
+   ```
+
+   Never use `-t ui`, even when Nuxt UI is wanted. That starter adds a landing page and extra icon packs. Add Nuxt UI to the minimal app instead.
+2. Set `compatibilityDate` in `nuxt.config.ts` to today's date.
+3. Replace `<NuxtWelcome />` in `app/app.vue` with a plain home page.
+4. Change the `dev` script to `nuxt dev --host 0.0.0.0`. Keep the other scaffolded scripts and add none.
+
+Then stop. Do not load `nuxt-cloudflare`, `nuxt-database`, `nuxt-auth`, or `nuxt-ai`, and do not add their packages. Do not add anything from [Stack](#stack), ESLint, tests, or a `.env.example` either. List what could come next and ask which to add.
+
 ## Stack
 
+Add a piece only when the task needs it or the user confirms. When it is added, use this choice:
+
 - Latest Nuxt 4. pnpm for packages (without corepack).
-- Drizzle ORM. SQLite (D1 on Workers) for simple sites, Postgres for information systems and larger projects. See `nuxt-database`.
-- Tailwind CSS v4 with the Vite plugin: [Nuxt install guide](https://tailwindcss.com/docs/installation/framework-guides/nuxt).
-- Nuxt UI for apps and larger sites.
+- Database: Drizzle ORM. SQLite (D1 on Workers) for simple sites, Postgres for information systems and larger projects. See `nuxt-database`.
+- CSS: Tailwind CSS v4 with the Vite plugin: [Nuxt install guide](https://tailwindcss.com/docs/installation/framework-guides/nuxt).
+- Components: Nuxt UI for apps and larger sites.
 - Icons: Lucide first (ships with Nuxt UI). `simple-icons` for brand logos Lucide lacks. Heroicons is the alternative set.
-- Zod for validation. `@nuxt/fonts` for fonts. `@nuxt/image` for images.
-- S3-compatible object storage (R2 on Workers).
-- Deploy to Cloudflare Workers. See `nuxt-cloudflare`.
+- Validation: Zod. Fonts: `@nuxt/fonts`. Images: `@nuxt/image`.
+- File uploads: S3-compatible object storage (R2 on Workers).
+- Hosting: Cloudflare Workers. See `nuxt-cloudflare`.
 - Shared state with `useState`. No Pinia stores.
 
 
 
-## Project setup
+## Config
 
-- On a new project, set `compatibilityDate` to today's date.
-- Replace the scaffolded `<NuxtWelcome />`. With Nuxt UI, `app.vue` is:
+- When Nuxt UI is added, `app.vue` is:
 
 ```vue
 <template>
@@ -35,7 +53,7 @@ description: Core conventions for Awecode Nuxt 4 apps (pnpm, layers, Drizzle, Ta
 ```
 
 - Put environment overrides in `$development` / `$production`, not in `process.env.NODE_ENV` ternaries.
-- `runtimeConfig` groups map to `NUXT_*` env vars: `runtimeConfig.s3.bucketName` is `NUXT_S3_BUCKET_NAME`. Writing `process.env.NUXT_X ?? ''` as the default is allowed. Keep a `.env.example` with every variable.
+- `runtimeConfig` groups map to `NUXT_*` env vars: `runtimeConfig.s3.bucketName` is `NUXT_S3_BUCKET_NAME`. Writing `process.env.NUXT_X ?? ''` as the default is allowed. Once the project has env vars, keep a `.env.example` with every one.
 - Auto-imports cover `app/composables`, `app/utils`, `server/utils`, and `shared/utils`. Do not import from them manually.
 - Add heavy client deps that cause dev reload loops to `vite.optimizeDeps.include`.
 - Do not hand-edit `.nuxt/`, `.output/`, or generated migrations.
@@ -59,7 +77,7 @@ extends: [['github:awecode/autoadmin#v1.3.6', { install: true }]],
 
 ## Package scripts
 
-Use these names. Add any that are missing when you need them.
+Use these names. Add a script only when the current task uses it: adding ESLint adds `lint` and `lint:fix`, adding tests adds `test`.
 
 
 | Script        | Command                   |
@@ -90,16 +108,15 @@ After edits, run `pnpm lint:fix` and `pnpm typecheck` when the scripts exist.
 
 ## Styling
 
-`app/assets/css/main.css`:
+`app/assets/css/main.css` starts with `@import 'tailwindcss';`. Add the other lines only when their condition holds:
 
 ```css
 @import 'tailwindcss';
-@import '@nuxt/ui';
-@source "../../../layers/**/*.{vue,ts}";
-@plugin "@tailwindcss/typography";
+@import '@nuxt/ui'; /* with Nuxt UI */
+@source "../../../layers/**/*.{vue,ts}"; /* once layers/ has class names */
+@plugin "@tailwindcss/typography"; /* content sites */
 ```
 
-- Drop the `@nuxt/ui` import in projects without Nuxt UI.
 - Add an `@source` line for any layer or `shared/` folder that contains class names.
 - Put theme tokens (brand color scale, fonts) in `@theme`, not `tailwind.config.ts`.
 - Use `@tailwindcss/typography` for content-driven sites.
@@ -222,7 +239,8 @@ import { describe, expect, it } from 'vitest'
 await setup({
   rootDir: fileURLToPath(new URL('../..', import.meta.url)),
   server: true,
-  // The Workers build cannot run in Node, so tests build a Node server.
+  // @nuxt/test-utils cannot build with cloudflare-module (it fails on
+  // __STATIC_CONTENT_MANIFEST), so tests build a Node server.
   nuxtConfig: { nitro: { preset: 'node-server' } },
 })
 
