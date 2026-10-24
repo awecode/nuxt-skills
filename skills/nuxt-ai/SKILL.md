@@ -124,7 +124,7 @@ Route, in order:
 
 Keep `vertexLocation` at `global`. Newer models, such as the Gemini 3 TTS models and `gemini-3.1-flash-lite`, are served only there; a regional location such as `us-central1` returns 404 for them.
 
-Both routes are plain HTTPS, so the same code runs on Workers, in `nuxt dev`, and in Node scripts. The `AI` binding cannot replace the HTTPS gateway call here: tested through a gateway with a stored Vertex service account, `env.AI.gateway(id).run({ provider: 'google-vertex-ai', ... })` reaches Google without the credential (401), and `env.AI.run` does not accept `google-vertex-ai/...` models.
+Both routes are plain HTTPS, so the same code runs on Workers, in `nuxt dev`, and in Node scripts. Keep HTTPS as the default. The `AI` binding also works once the service account is stored in the gateway: `env.AI.gateway(id).run({ provider: 'google-vertex-ai', endpoint: 'v1/projects/<project>/locations/global/publishers/google/models/<model>:generateContent', headers, query: body })` returns the Vertex response, text and TTS alike. But it needs the binding (no Node scripts), and it only sends POST, so the Voices API list, get, and delete calls still need HTTPS. `env.AI.run('google-vertex-ai/...')` is rejected (7003).
 
 ```ts
 // server/utils/vertex.ts
