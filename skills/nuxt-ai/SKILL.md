@@ -122,6 +122,8 @@ Route, in order:
 2. **Otherwise, `ai.vertexApiKey` set:** Vertex express mode, straight to Google. It covers Gemini models, not project resources such as custom voices.
 3. **Otherwise:** throw.
 
+Keep `vertexLocation` at `global`. Newer models, such as the Gemini 3 TTS models and `gemini-3.1-flash-lite`, are served only there; a regional location such as `us-central1` returns 404 for them.
+
 Both routes are plain HTTPS, so the same code runs on Workers, in `nuxt dev`, and in Node scripts. The `AI` binding cannot replace the HTTPS gateway call here: tested through a gateway with a stored Vertex service account, `env.AI.gateway(id).run({ provider: 'google-vertex-ai', ... })` reaches Google without the credential (401), and `env.AI.run` does not accept `google-vertex-ai/...` models.
 
 ```ts
@@ -220,8 +222,25 @@ const data = await useVertex().generateContent(ttsModel, {
 ```
 
 - Custom voices (`voice_...`) belong to a Vertex project, so they need the gateway route: pass `requireProject: true`. Express mode cannot select them.
+- Custom voices need a Gemini 3 TTS model, such as `gemini-3.8-flash-tts`.
 - Some TTS models return a WAV file, others raw 16-bit 24 kHz mono PCM. Check for the `RIFF` header and add a WAV header when it is missing.
 - Generate audio in a queue consumer or scheduled task, then store it in R2 (see `nuxt-cloudflare`).
+
+### Custom voices
+
+Custom voices are Vertex project resources, managed with the Voices API (`v1beta1` only, `global` location). It needs the service account, so call it through the gateway with the same headers as `vertexRequest`. API keys are rejected.
+
+```
+https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/google-vertex-ai/v1beta1/projects/<project>/locations/global/voices
+```
+
+| Action | Request |
+|--------|---------|
+| Design a voice from a description | `POST .../voices` with `{ "store": true, "voice": { "type": "VOICE_TYPE_PROMPTED", "displayName": "Narrator", "languageCode": "en-US", "prompted": { "input": "<description of the voice>" } } }`. The response has the `id` (`voice_...`) and `sampleAudio` (base64). |
+| List | `GET .../voices?type=prompted&type=replicated`, following `nextPageToken`. Send `cf-aig-skip-cache: true` so the gateway does not return a cached list. |
+| Get, delete | `GET` or `DELETE .../voices/<id>` |
+
+- Voices created in Google AI Studio (Gemini API) are a separate store: their ids are not found on Vertex.
 
 ## Chat
 
