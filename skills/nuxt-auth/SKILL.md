@@ -25,20 +25,18 @@ pnpm add better-auth aws4fetch
 
 better-auth is built on top of `useDb(event)`, so it shares the request's database pool (see `nuxt-database`).
 
-A fresh copy of the layer does not do this yet: it builds a new instance on every call and calls `useDb()` inside `auth.config.ts`. After vendoring, change `auth.ts`, `auth.config.ts`, and `session.ts` to match this section.
-
 ```ts
 // layers/auth/server/utils/auth.ts
 import { betterAuth } from 'better-auth'
-import { getRequestURL } from 'h3'
 import type { H3Event } from 'h3'
 import type { Db } from '~~/server/utils/db'
 import { createDbClient, useDb } from '~~/server/utils/db'
+import { getAuthBaseURL } from './authBaseUrl'
 import { createAuthConfig } from './auth.config'
 
-export const createBetterAuth = (db: Db, event?: H3Event) => betterAuth({
+export const createBetterAuth = (db: Db) => betterAuth({
   ...createAuthConfig(db),
-  baseURL: getBaseURL(event),
+  baseURL: getAuthBaseURL(),
 })
 
 // The better-auth CLI (`pnpm auth:generate`) imports this module outside Nitro.
@@ -50,12 +48,8 @@ export const auth = isAuthSchemaCommand
 // Pass the event when calling from code outside Nitro's async context,
 // such as a Vue SSR plugin.
 export const useServerAuth = (event: H3Event = useEvent()) => {
-  event.context.betterAuth ??= createBetterAuth(useDb(event), event)
+  event.context.betterAuth ??= createBetterAuth(useDb(event))
   return event.context.betterAuth
-}
-
-function getBaseURL(event?: H3Event) {
-  return process.env.BETTER_AUTH_URL || process.env.NUXT_PUBLIC_BASE_URL || (event ? getRequestURL(event).origin : undefined)
 }
 
 declare module 'h3' {
@@ -67,6 +61,7 @@ declare module 'h3' {
 
 - `createAuthConfig(db)` takes the database as an argument and passes it to `drizzleAdapter(db, { provider: 'pg', usePlural: true })`. It never calls `useDb()` itself. Use `provider: 'sqlite'` on D1.
 - The layer enables `nitro.experimental.asyncContext`, which `useEvent()` needs.
+- `getAuthBaseURL()` uses `BETTER_AUTH_URL`, then `NUXT_PUBLIC_BASE_URL`, then `runtimeConfig.public.baseURL`, and throws if none is set. It never falls back to the request host, so magic links cannot point at a host the request chose.
 
 ## Session helpers
 
