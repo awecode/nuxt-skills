@@ -44,7 +44,7 @@ Add `AI?: Ai` (from `@cloudflare/workers-types`) to `CloudflareEnv` in `server/u
 
 ## useAi: Workers AI calls
 
-Order: the `AI` binding (through the gateway when `gatewayId` is set), else the AI Gateway REST endpoint, else the Workers AI REST API. The REST paths let scripts and plain Node use the same code.
+Order: the `AI` binding (through the gateway when `gatewayId` is set), else the Workers AI REST API. The REST path lets scripts and plain Node use the same code. It skips the gateway: the gateway's `workers-ai/...` REST route answered 401 "Authentication error" with a token that runs Workers AI directly and runs Vertex through the same gateway.
 
 ```ts
 // server/utils/ai.ts
@@ -90,15 +90,8 @@ export function useAi() {
         throw new Error('Workers AI is not configured. Add the AI binding, or set NUXT_CLOUDFLARE_ACCOUNT_ID and NUXT_CLOUDFLARE_TOKEN.')
       }
 
-      const auth = { Authorization: `Bearer ${cloudflare.token}` }
-      if (!ai.gatewayId)
-        return await runOverRest(`https://api.cloudflare.com/client/v4/accounts/${cloudflare.accountId}/ai/run/${model}`, auth, params) as T
-
-      return await runOverRest(`https://gateway.ai.cloudflare.com/v1/${cloudflare.accountId}/${ai.gatewayId}/workers-ai/${model}`, {
-        ...auth,
-        // Needed when the gateway has authentication turned on.
-        'cf-aig-authorization': `Bearer ${cloudflare.token}`,
-        ...(options.skipCache ? { 'cf-aig-skip-cache': 'true' } : {}),
+      return await runOverRest(`https://api.cloudflare.com/client/v4/accounts/${cloudflare.accountId}/ai/run/${model}`, {
+        Authorization: `Bearer ${cloudflare.token}`,
       }, params) as T
     },
   }
@@ -106,7 +99,7 @@ export function useAi() {
 ```
 
 - Throw, do not return `{ success: false }`. Callers wrap the call in their own error handling.
-- Pass `{ skipCache: true }` for personal or changing input, so the gateway never serves another user's cached answer.
+- Pass `{ skipCache: true }` for personal or changing input, so the gateway never serves another user's cached answer. It only applies to the binding.
 - Long jobs (whole documents, audio) belong in a queue consumer or scheduled task, not a request (see `nuxt-cloudflare`).
 
 ### Model params
