@@ -241,18 +241,8 @@ https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/google-vertex-ai/v1beta
 
 Chat follows the same route order as [useVertex](#usevertex-gemini-on-vertex-ai).
 
-Gateway fully configured: stream from the gateway's Vertex endpoint with only the Cloudflare token:
-
-```
-POST https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/google-vertex-ai/v1/projects/<project>/locations/<location>/publishers/google/models/<model>:streamGenerateContent?alt=sse
-cf-aig-authorization: Bearer <NUXT_CLOUDFLARE_TOKEN>
-x-goog-user-project: <project>
-cf-aig-skip-cache: true          (personal prompts)
-```
-
-- The stock `createGeminiChat` cannot send this: on Workers, `@google/genai` requires a Google key and always adds `x-goog-api-key`. A custom TanStack adapter that calls this endpoint with `fetch` is needed. The `nuxt-tanstack-ai` layer will ship it. Until then, use express mode below.
-
-Otherwise, with `NUXT_AI_VERTEX_API_KEY`: Vertex express mode, straight to Google:
+- **Gateway fully configured:** `createVertexGatewayChat(model, options?)` from the `nuxt-tanstack-ai` layer (auto-imported on the server). It is the stock `@tanstack/ai-gemini` adapter pointed at the gateway's Vertex endpoint, sending only the Cloudflare token. Pass `{ headers: { 'cf-aig-skip-cache': 'true' } }` for personal prompts.
+- **Otherwise, `NUXT_AI_VERTEX_API_KEY` set:** Vertex express mode, straight to Google, with `createGeminiChat(model, apiKey, { vertexai: true })`.
 
 ```ts
 // server/utils/chatAdapter.ts
@@ -260,11 +250,18 @@ import type { GEMINI_MODELS } from '@tanstack/ai-gemini'
 import { createGeminiChat } from '@tanstack/ai-gemini'
 
 export function createChatAdapter() {
-  const { ai } = useRuntimeConfig()
-  if (!ai.vertexApiKey || !ai.model)
-    throw createError({ statusCode: 500, statusMessage: 'NUXT_AI_VERTEX_API_KEY and NUXT_AI_MODEL must be set.' })
+  const { ai, cloudflare } = useRuntimeConfig()
+  const model = ai.model as (typeof GEMINI_MODELS)[number]
+  if (!model)
+    throw createError({ statusCode: 500, statusMessage: 'NUXT_AI_MODEL must be set.' })
 
-  return createGeminiChat(ai.model as (typeof GEMINI_MODELS)[number], ai.vertexApiKey, { vertexai: true })
+  if (cloudflare.accountId && cloudflare.token && ai.gatewayId && ai.vertexProjectId)
+    return createVertexGatewayChat(model, { headers: { 'cf-aig-skip-cache': 'true' } })
+
+  if (ai.vertexApiKey)
+    return createGeminiChat(model, ai.vertexApiKey, { vertexai: true })
+
+  throw createError({ statusCode: 500, statusMessage: 'Vertex AI is not configured. Set the AI Gateway fields or NUXT_AI_VERTEX_API_KEY.' })
 }
 ```
 
@@ -310,7 +307,7 @@ export default defineEventHandler(async (event) => {
 The `nuxt-tanstack-ai` layer provides `Chat` (built on `@tanstack/ai-vue` and Nuxt UI) and `useChatLogging`. Extend it with a pinned tag:
 
 ```ts
-extends: [['github:awecode/nuxt-tanstack-ai#v1.0.0', { install: true }]],
+extends: [['github:awecode/nuxt-tanstack-ai#v1.1.0', { install: true }]],
 ```
 
 ```vue
