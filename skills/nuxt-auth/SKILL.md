@@ -186,7 +186,7 @@ Then run `pnpm db:generate` and apply the migration (see `nuxt-database`). Insta
 | `BETTER_AUTH_SECRET` | Signing secret. Required. Set as a Worker secret. |
 | `BETTER_AUTH_URL` | Public origin, e.g. `https://example.com` |
 | `NUXT_AUTH_ALLOWED_DOMAINS`, `NUXT_AUTH_ALLOWED_EMAILS` | Who can log in (comma separated; an email matching either list passes). Required: nobody can log in until one is set. `*` allows everyone. Checked for every sign-in method. |
-| `NUXT_AUTH_ADMIN_EMAILS` | Emails that get the admin role on sign-up. Only works after enabling the `setAdminForEmail` hook in `auth.config.ts`. |
+| `NUXT_AUTH_ADMIN_EMAILS` | Emails that get the admin role on sign-up (new users only; existing users are not promoted). |
 | `NUXT_AUTH_AUTHENTICATED_ONLY_API_ROUTES`, `NUXT_AUTH_ADMIN_ONLY_API_ROUTES` | Prefix rules |
 | `NUXT_SES_REGION`, `NUXT_SES_ACCESS_KEY_ID`, `NUXT_SES_SECRET_KEY`, `NUXT_SES_FROM_EMAIL` | Email sending |
 
