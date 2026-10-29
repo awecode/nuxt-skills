@@ -194,6 +194,7 @@ Then run `pnpm db:generate` and apply the migration (see `nuxt-database`). Insta
 | `NUXT_AUTH_ALLOWED_DOMAINS`, `NUXT_AUTH_ALLOWED_EMAILS` | Who can log in (comma separated; an email matching either list passes). Required: nobody can log in until one is set. `*` allows everyone. Checked for every sign-in method. |
 | `NUXT_AUTH_ADMIN_EMAILS` | Emails that get the admin role on sign-up (new users only; existing users are not promoted). |
 | `NUXT_AUTH_AUTHENTICATED_ONLY_API_ROUTES`, `NUXT_AUTH_ADMIN_ONLY_API_ROUTES` | Prefix rules |
+| `NUXT_AUTH_MAGIC_LINK_SUBJECT` | Magic link email subject. Default "Log in to your account". |
 | `NUXT_SES_REGION`, `NUXT_SES_ACCESS_KEY_ID`, `NUXT_SES_SECRET_KEY`, `NUXT_SES_FROM_EMAIL` | Email sending |
 
 `BETTER_AUTH_*` keep their own names (no `NUXT_` prefix) because better-auth reads them directly.
