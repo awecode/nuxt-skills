@@ -176,11 +176,11 @@ const { user, session, loggedIn, signIn, signOut, fetchSession, client } = useAu
 
 ## Schema
 
-The auth tables (`users`, `sessions`, `accounts`, `verifications`) live in `layers/auth/server/schema.ts` and are re-exported from `server/db/schema.ts`. Regenerate them after adding a better-auth plugin:
+The auth tables (`users`, `sessions`, `accounts`, `verifications`) are generated into the app's `server/db/auth-schema.ts`, not the layer, because they depend on the app's database provider and plugins. `server/db/schema.ts` re-exports them (`export * from './auth-schema'`). Regenerate them after adding a better-auth plugin:
 
 | Script | Command |
 |--------|---------|
-| `auth:generate` | `auth generate --config layers/auth/server/utils/auth.ts --output layers/auth/server/schema.ts --yes && eslint --fix layers/auth/server/schema.ts` |
+| `auth:generate` | `auth generate --config layers/auth/server/utils/auth.ts --output server/db/auth-schema.ts --yes && eslint --fix server/db/auth-schema.ts` |
 
 Then run `pnpm db:generate` and apply the migration (see `nuxt-database`). Install the better-auth CLI as a dev dependency (`pnpm add -D auth`).
 
