@@ -1,26 +1,36 @@
 ---
 name: nuxt-auth
-description: Authentication and authorization in Awecode Nuxt apps with better-auth through the vendored awecode/nuxt-better-auth-layer (magic link, admin, bearer). Covers installing the layer, useServerAuth per request, session helpers, protecting API routes with middleware and handler wrappers, page protection with definePageMeta, the client useAuth composable, the auth schema, and env vars. Use when adding login, protecting pages or API routes, checking roles, touching layers/auth, or debugging sessions.
+description: Authentication and authorization in Awecode Nuxt apps with better-auth through the awecode/nuxt-better-auth-layer extended from GitHub (magic link, admin, bearer). Covers installing the layer, customizing it with server/auth.options.ts, useServerAuth per request, session helpers, protecting API routes with middleware and handler wrappers, page protection with definePageMeta, the client useAuth composable, the auth schema, and env vars. Use when adding login, protecting pages or API routes, checking roles, touching server/auth.options.ts or the auth layer, or debugging sessions.
 ---
 
 # Auth (better-auth layer)
 
 ## Install
 
-Vendor the layer so it can be edited in place:
+Extend the layer from GitHub, pinned to a release tag:
 
-```sh
-pnpx giget gh:awecode/nuxt-better-auth-layer layers/auth
-pnpm add better-auth aws4fetch
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  extends: ['github:awecode/nuxt-better-auth-layer#v1.0.0'],
+})
 ```
 
-- Nuxt registers `layers/auth` on its own.
+```sh
+pnpm add better-auth aws4fetch defu ufo
+pnpm add -D auth
+```
+
+- Nuxt downloads the layer, but does not install its dependencies: the app installs them. Keep `better-auth` at the layer's version or newer.
+- Upgrade by bumping the tag. Never edit the downloaded copy in `node_modules/.c12/`, and do not vendor the layer into `layers/auth`: a vendored copy misses layer fixes and needs hand merges. If the extension points below cannot do something, change the layer upstream.
 - Default setup: magic link login (email and password off), plus the `admin` and `bearer` plugins. Emails go through Amazon SES via `aws4fetch`.
 - Put project needs (extra plugins, social providers, roles, hooks, rate limits) in the app's `server/auth.options.ts`, not in the layer. Export better-auth options with `satisfies BetterAuthOptions`; the layer merges them in (alias `#auth-options`, restart dev after creating the file):
   - `plugins` go after the layer's, before `customSession`, and stay typed on `useServerAuth(event).api`.
   - `socialProviders` add to Google from env.
   - `hooks.before` runs before the layer's allowlist (normalize input there). `databaseHooks` run after the allowlist and admin-role hooks (a disallowed user never reaches them; `role` is already `admin` for admin emails).
   - Other options replace the layer's defaults.
+- Override layer pages and components by adding the same file to the app (`app/pages/login.vue`, `app/pages/auth/error.vue`, `app/components/MagicLinkLogin.vue`). App-specific API checks go in the app's own `server/middleware/`.
+- Set the client IP source in `server/auth.options.ts`, or the rate limits do not hold. better-auth reads `x-forwarded-for` by default: a single spoofed value gives a new bucket per request, and a header a proxy appended to puts every client in one shared bucket. On Cloudflare (Workers): `advanced: { ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] } }`. Behind your own proxy: `advanced: { ipAddress: { trustedProxies: ['<proxy IP or CIDR>'] } }`.
 - Keep the layer's security choices:
   - Magic link tokens are stored hashed.
   - The email links to a confirm page, not the one-time GET verify URL, because mail scanners prefetch links and burn the token.
@@ -31,7 +41,7 @@ pnpm add better-auth aws4fetch
 better-auth is built on top of `useDb(event)`, so it shares the request's database pool (see `nuxt-database`).
 
 ```ts
-// layers/auth/server/utils/auth.ts
+// the layer's server/utils/auth.ts
 import { betterAuth } from 'better-auth'
 import type { H3Event } from 'h3'
 import type { Db } from '~~/server/utils/db'
@@ -180,7 +190,9 @@ The auth tables (`users`, `sessions`, `accounts`, `verifications`) are generated
 
 | Script | Command |
 |--------|---------|
-| `auth:generate` | `auth generate --config layers/auth/server/utils/auth.ts --output server/db/auth-schema.ts --yes && eslint --fix server/db/auth-schema.ts` |
+| `auth:generate` | `auth generate --config node_modules/.c12/<layer dir>/server/utils/auth.ts --output server/db/auth-schema.ts --yes && eslint --fix server/db/auth-schema.ts` |
+
+`<layer dir>` is the downloaded layer, named like `github_awecode_nuxt_<hash>`. The hash changes with the tag, so update the script when bumping.
 
 Then run `pnpm db:generate` and apply the migration (see `nuxt-database`). Install the better-auth CLI as a dev dependency (`pnpm add -D auth`).
 
