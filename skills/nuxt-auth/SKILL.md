@@ -59,7 +59,7 @@ declare module 'h3' {
 }
 ```
 
-- `createAuthConfig(db)` takes the database as an argument and passes it to `drizzleAdapter(db, { provider: 'pg', usePlural: true })`. It never calls `useDb()` itself. Use `provider: 'sqlite'` on D1.
+- `createAuthConfig(db)` takes the database as an argument and passes it to `drizzleAdapter(db, { provider, usePlural: true })`. It never calls `useDb()` itself. The provider is `pg` unless `NUXT_AUTH_DB_PROVIDER` is set; use `sqlite` on D1.
 - The layer enables `nitro.experimental.asyncContext`, which `useEvent()` needs.
 - `getAuthBaseURL()` uses `BETTER_AUTH_URL`, then `NUXT_PUBLIC_BASE_URL`, then `runtimeConfig.public.baseURL`, and throws if none is set. It never falls back to the request host, so magic links cannot point at a host the request chose.
 
@@ -185,6 +185,7 @@ Then run `pnpm db:generate` and apply the migration (see `nuxt-database`). Insta
 |----------|-----|
 | `BETTER_AUTH_SECRET` | Signing secret. Required. Set as a Worker secret. |
 | `BETTER_AUTH_URL` | Public origin, e.g. `https://example.com` |
+| `NUXT_AUTH_DB_PROVIDER` | Drizzle adapter provider: `pg` (default), `sqlite` (SQLite or D1), or `mysql`. Set it in `.env` so the auth schema CLI sees it too. |
 | `NUXT_AUTH_ALLOWED_DOMAINS`, `NUXT_AUTH_ALLOWED_EMAILS` | Who can log in (comma separated; an email matching either list passes). Required: nobody can log in until one is set. `*` allows everyone. Checked for every sign-in method. |
 | `NUXT_AUTH_ADMIN_EMAILS` | Emails that get the admin role on sign-up (new users only; existing users are not promoted). |
 | `NUXT_AUTH_AUTHENTICATED_ONLY_API_ROUTES`, `NUXT_AUTH_ADMIN_ONLY_API_ROUTES` | Prefix rules |
