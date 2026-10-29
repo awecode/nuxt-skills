@@ -16,7 +16,12 @@ pnpm add better-auth aws4fetch
 
 - Nuxt registers `layers/auth` on its own.
 - Default setup: magic link login (email and password off), plus the `admin` and `bearer` plugins. Emails go through Amazon SES via `aws4fetch`.
-- Edit the vendored copy for project needs (extra plugins, roles, hooks). Keep its security choices:
+- Put project needs (extra plugins, social providers, roles, hooks, rate limits) in the app's `server/auth.options.ts`, not in the layer. Export better-auth options with `satisfies BetterAuthOptions`; the layer merges them in (alias `#auth-options`, restart dev after creating the file):
+  - `plugins` go after the layer's, before `customSession`, and stay typed on `useServerAuth(event).api`.
+  - `socialProviders` add to Google from env.
+  - `hooks.before` runs before the layer's allowlist (normalize input there). `databaseHooks` run after the allowlist and admin-role hooks (a disallowed user never reaches them; `role` is already `admin` for admin emails).
+  - Other options replace the layer's defaults.
+- Keep the layer's security choices:
   - Magic link tokens are stored hashed.
   - The email links to a confirm page, not the one-time GET verify URL, because mail scanners prefetch links and burn the token.
   - The session sent to the browser never contains `session.token`.
