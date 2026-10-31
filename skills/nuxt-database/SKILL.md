@@ -198,7 +198,7 @@ export function useDb(_event?: H3Event): Db {
 
 - `useDb()` always returns a client or throws. Never return `undefined`.
 - There is no pool to close, so D1 projects skip `withDb` and the close plugin: tasks and queue consumers call `useDb()`.
-- Local D1: apply migrations with `db:migrate:d1:local`. Local libsql file: apply them with `db:migrate` (`drizzle-kit migrate` with `dialect: 'sqlite'` and the file URL).
+- Local D1: apply migrations with `migrate:d1:local`. Local libsql file: apply them with `migrate` (`drizzle-kit migrate` with `dialect: 'sqlite'` and the file URL).
 
 ```jsonc
 // wrangler.jsonc
@@ -313,17 +313,17 @@ export default defineConfig({
 ```
 
 
-| Script                | Command                                    |
-| --------------------- | ------------------------------------------ |
-| `db:generate`         | `drizzle-kit generate`                     |
-| `db:migrate`          | `drizzle-kit migrate` (Postgres, or a local SQLite file) |
-| `db:migrate:d1`       | `wrangler d1 migrations apply DB --remote` |
-| `db:migrate:d1:local` | `wrangler d1 migrations apply DB --local`  |
+| Script             | Command                                    |
+| ------------------ | ------------------------------------------ |
+| `generate`         | `drizzle-kit generate`                     |
+| `migrate`          | `drizzle-kit migrate` (Postgres, or a local SQLite file) |
+| `migrate:d1`       | `wrangler d1 migrations apply DB --remote` |
+| `migrate:d1:local` | `wrangler d1 migrations apply DB --local`  |
 
 
-- Workflow: edit the schema, run `pnpm db:generate`, read the generated SQL, then apply it.
+- Workflow: edit the schema, run `pnpm generate`, read the generated SQL, then apply it.
 - Never hand-edit generated migrations or the `meta/` snapshots. To change a migration that is not applied anywhere yet, delete it and generate again.
-- Never run remote migrations (`db:migrate` against production, `db:migrate:d1`) unless the user asks.
+- Never run remote migrations (`migrate` against production, `migrate:d1`) unless the user asks.
 - If a schema file imports through Nuxt aliases (`~~`, `#shared`), plain `drizzle-kit` cannot resolve them. Use relative imports in schema files, or run drizzle-kit through `tsx --tsconfig ./.nuxt/tsconfig.server.json node_modules/drizzle-kit/bin.cjs`.
 
 

@@ -194,7 +194,7 @@ The auth tables (`users`, `sessions`, `accounts`, `verifications`) are generated
 
 `<layer dir>` is the downloaded layer, named like `github_awecode_nuxt_<hash>`. The hash changes with the tag, so update the script when bumping.
 
-Then run `pnpm db:generate` and apply the migration (see `nuxt-database`). Install the better-auth CLI as a dev dependency (`pnpm add -D auth`).
+Then run `pnpm generate` and apply the migration (see `nuxt-database`). Install the better-auth CLI as a dev dependency (`pnpm add -D auth`).
 
 ## Env
 

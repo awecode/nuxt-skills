@@ -94,7 +94,7 @@ Use these names. Add a script only when the current task uses it: adding tests a
 | `test`        | `vitest run`              |
 
 
-Database scripts (`db:generate`, `db:migrate`, `db:migrate:d1`) are in `nuxt-database`. Cloudflare scripts (`preview:cf`, `deploy`) are in `nuxt-cloudflare`.
+Database scripts (`generate`, `migrate`, `migrate:d1`) are in `nuxt-database`. Cloudflare scripts (`preview:cf`, `deploy`) are in `nuxt-cloudflare`.
 
 After edits, run `pnpm lint:fix` and `pnpm typecheck` when the scripts exist.
 
