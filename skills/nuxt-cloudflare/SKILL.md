@@ -277,6 +277,7 @@ export default defineNitroPlugin((nitroApp) => {
 
 - Point wrangler at the generated `.output/server/wrangler.json`, which has the built Worker, assets, and merged config. The root `wrangler.jsonc` alone is not deployable.
 - `--persist-to .wrangler/state` makes the preview use the same local D1, KV, and R2 data as `nuxt dev` and local migrations. Without it, wrangler keeps a separate copy under `.output/server/.wrangler`.
+- Add `.wrangler/` to `.gitignore`. It holds that local data, and the Nuxt starter's `.gitignore` does not list it.
 - `preview:cf` also serves Local Explorer (`/cdn-cgi/local/explorer`) for the local data. It only works from localhost. To open the preview and explorer from another machine (LAN or Tailscale), follow [references/remote-preview.md](references/remote-preview.md).
 - Run migrations separately (see `nuxt-database`).
 - Never run `deploy`, `wrangler deploy`, or remote migrations unless the user asks.
