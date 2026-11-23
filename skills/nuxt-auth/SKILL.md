@@ -12,7 +12,7 @@ Extend the layer from GitHub, pinned to a release tag:
 ```ts
 // nuxt.config.ts
 export default defineNuxtConfig({
-  extends: ['github:awecode/nuxt-better-auth-layer#v1.0.0'],
+  extends: ['github:awecode/nuxt-better-auth-layer#v1.0.1'],
 })
 ```
 
@@ -204,7 +204,7 @@ Then run `pnpm generate` and apply the migration (see `nuxt-database`). Install 
 | `BETTER_AUTH_URL` | Public origin, e.g. `https://example.com` |
 | `NUXT_AUTH_DB_PROVIDER` | Drizzle adapter provider: `pg` (default), `sqlite` (SQLite or D1), or `mysql`. Set it in `.env` so the auth schema CLI sees it too. |
 | `NUXT_AUTH_ALLOWED_DOMAINS`, `NUXT_AUTH_ALLOWED_EMAILS` | Who can log in (comma separated; an email matching either list passes). Required: nobody can log in until one is set. `*` allows everyone. Checked for every sign-in method. |
-| `NUXT_AUTH_ADMIN_EMAILS` | Emails that get the admin role on sign-up (new users only; existing users are not promoted). |
+| `NUXT_AUTH_ADMIN_EMAILS` | Emails that get the admin role on sign-up, if the email is verified (new users only; existing users are not promoted). |
 | `NUXT_AUTH_AUTHENTICATED_ONLY_API_ROUTES`, `NUXT_AUTH_ADMIN_ONLY_API_ROUTES` | Prefix rules |
 | `NUXT_AUTH_MAGIC_LINK_SUBJECT` | Magic link email subject. Default "Log in to your account". |
 | `NUXT_SES_REGION`, `NUXT_SES_ACCESS_KEY_ID`, `NUXT_SES_SECRET_KEY`, `NUXT_SES_FROM_EMAIL` | Email sending |
