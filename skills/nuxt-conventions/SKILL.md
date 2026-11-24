@@ -130,7 +130,7 @@ export default withNuxt({
 
 - **Web apps and information systems** (dashboards, admin panels, internal tools): start from the Awecode design system at https://awecode.com/design-system. It is a high-level recommendation, not a strict rule. Adapt it to the project (brand colors, fonts and other tokens in `@theme` and `app/app.config.ts`), and deviate where that gives a better user experience. If the page cannot be loaded, ask the user instead of guessing.
 - **Websites** (company, marketing and content sites): follow the brand guidelines.
-  - Keep the first fold for content. A compact header and hero, so the main content or call to action shows without scrolling.
+  - Do not waste the first fold: the main content or call to action should show without scrolling.
   - No eyebrow text (a small label above a heading) unless it says something the heading does not.
   - No subtitle or description under a page heading unless the reader needs it.
 - **Favicon:** when adding the brand favicon, also replace `public/favicon.ico` from the Nuxt starter. Browsers request `/favicon.ico` on their own for anything without the app's HTML head (JSON, PDFs, images, server error pages), so they would still show the Nuxt icon.
