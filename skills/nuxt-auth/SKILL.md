@@ -12,7 +12,7 @@ Extend the layer from GitHub, pinned to a release tag:
 ```ts
 // nuxt.config.ts
 export default defineNuxtConfig({
-  extends: ['github:awecode/nuxt-better-auth-layer#v1.1.1'],
+  extends: ['github:awecode/nuxt-better-auth-layer#v1.1.2'],
 })
 ```
 
