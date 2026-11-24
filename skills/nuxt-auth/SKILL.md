@@ -12,7 +12,7 @@ Extend the layer from GitHub, pinned to a release tag:
 ```ts
 // nuxt.config.ts
 export default defineNuxtConfig({
-  extends: ['github:awecode/nuxt-better-auth-layer#v1.0.1'],
+  extends: ['github:awecode/nuxt-better-auth-layer#v1.1.0'],
 })
 ```
 
@@ -29,6 +29,7 @@ pnpm add -D auth
   - `socialProviders` add to Google from env.
   - `hooks.before` runs before the layer's allowlist (normalize input there). `databaseHooks` run after the allowlist and admin-role hooks (a disallowed user never reaches them; `role` is already `admin` for admin emails).
   - Other options replace the layer's defaults.
+- Add better-auth client plugins (such as `organizationClient()` for `organization()`) in the app's `app/auth.client.options.ts`, exporting client options with `satisfies BetterAuthClientOptions` (alias `#auth-client-options`, restart dev after creating it). They go after the layer's, and `useAuth().client` gets their methods. `customSession` types the session with the app's server plugins too, so `session.activeOrganizationId` is typed.
 - Override layer pages and components by adding the same file to the app (`app/pages/login.vue`, `app/pages/auth/error.vue`, `app/components/MagicLinkLogin.vue`). App-specific API checks go in the app's own `server/middleware/`.
 - Set the client IP source in `server/auth.options.ts`, or the rate limits do not hold. better-auth reads `x-forwarded-for` by default: a single spoofed value gives a new bucket per request, and a header a proxy appended to puts every client in one shared bucket. On Cloudflare (Workers): `advanced: { ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] } }`. Behind your own proxy: `advanced: { ipAddress: { trustedProxies: ['<proxy IP or CIDR>'] } }`.
 - Keep the layer's security choices:
@@ -207,10 +208,11 @@ Then run `pnpm generate` and apply the migration (see `nuxt-database`). Install 
 | `NUXT_AUTH_ADMIN_EMAILS` | Emails that get the admin role on sign-up, if the email is verified (new users only; existing users are not promoted). |
 | `NUXT_AUTH_AUTHENTICATED_ONLY_API_ROUTES`, `NUXT_AUTH_ADMIN_ONLY_API_ROUTES` | Prefix rules |
 | `NUXT_AUTH_MAGIC_LINK_SUBJECT` | Magic link email subject. Default "Log in to your account". |
+| `NUXT_AUTH_MAGIC_LINK_EXPIRES_IN` | Seconds a magic link stays valid. Default 300. |
 | `NUXT_SES_REGION`, `NUXT_SES_ACCESS_KEY_ID`, `NUXT_SES_SECRET_KEY`, `NUXT_SES_FROM_EMAIL` | Email sending |
 
 `BETTER_AUTH_*` keep their own names (no `NUXT_` prefix) because better-auth reads them directly.
 
 ## Tests
 
-The `bearer` plugin accepts a raw session token, so e2e tests can sign a user in by inserting a `users` row and a `sessions` row, then sending `Authorization: Bearer <token>`. No email round trip is needed.
+The `bearer` plugin accepts a raw session token, so e2e tests can sign a user in by inserting a `users` row and a `sessions` row, then sending `Authorization: Bearer <token>`. No email round trip is needed. The prefix route rules accept the bearer token like the session cookie.
