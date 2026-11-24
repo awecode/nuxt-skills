@@ -323,6 +323,7 @@ export default defineConfig({
 
 - Workflow: edit the schema, run `pnpm generate`, read the generated SQL, then apply it.
 - Never hand-edit generated migrations or the `meta/` snapshots. To change a migration that is not applied anywhere yet, delete it and generate again.
+- Exception on D1: when the generated SQL rebuilds a table (`__new_<table>`, then `DROP TABLE <table>`), check what references it. D1 always enforces foreign keys, so dropping a referenced table deletes the referencing rows (`ON DELETE cascade`) or fails the migration. Write that migration by hand: copy the referencing rows out first and back after the rebuild, and start with `PRAGMA defer_foreign_keys = on;` when other tables reference it without cascade. Keep drizzle-kit's snapshot, and test the SQL on a local D1 copy that has data.
 - Never run remote migrations (`migrate` against production, `migrate:d1`) unless the user asks.
 - If a schema file imports through Nuxt aliases (`~~`, `#shared`), plain `drizzle-kit` cannot resolve them. Use relative imports in schema files, or run drizzle-kit through `tsx --tsconfig ./.nuxt/tsconfig.server.json node_modules/drizzle-kit/bin.cjs`.
 

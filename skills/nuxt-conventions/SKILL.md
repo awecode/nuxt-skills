@@ -55,7 +55,7 @@ Add a piece only when the task needs it or the user confirms. When it is added, 
 ```
 
 - Put environment overrides in `$development` / `$production`, not in `process.env.NODE_ENV` ternaries.
-- `runtimeConfig` groups map to `NUXT_*` env vars: `runtimeConfig.s3.bucketName` is `NUXT_S3_BUCKET_NAME`. Writing `process.env.NUXT_X ?? ''` as the default is allowed. Once the project has env vars, keep a `.env.example` with every one.
+- `runtimeConfig` groups map to `NUXT_*` env vars: `runtimeConfig.s3.bucketName` is `NUXT_S3_BUCKET_NAME`. Writing `process.env.NUXT_X ?? ''` as the default is allowed, except for secrets: `nuxt.config.ts` runs at build time, so the value is copied into the server bundle (on Cloudflare Pages, project secrets are also build variables). Give secrets an empty default; the `NUXT_*` env var still sets them at runtime. Once the project has env vars, keep a `.env.example` with every one.
 - Auto-imports cover `app/composables`, `app/utils`, `server/utils`, and `shared/utils`. Do not import from them manually.
 - Add heavy client deps that cause dev reload loops to `vite.optimizeDeps.include`.
 - Do not hand-edit `.nuxt/`, `.output/`, or generated migrations.
