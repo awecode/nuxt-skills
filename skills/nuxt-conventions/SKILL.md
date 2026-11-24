@@ -1,6 +1,6 @@
 ---
 name: nuxt-conventions
-description: Core conventions for Awecode Nuxt 4 apps. Covers creating a new project (pnpm, nuxi init, ESLint, and only what the user asks for), the preferred choice for each piece of the stack when it is added, nuxt.config, layers, package scripts, code style, Tailwind v4, data fetching, forms, Nuxt UI, SEO and JSON-LD, background tasks, and testing. Use for any work in a Nuxt project. Load nuxt-database, nuxt-auth, nuxt-cloudflare, or nuxt-ai only when the task asks for a database, auth, Cloudflare, or AI.
+description: Core conventions for Awecode Nuxt 4 apps. Covers creating a new project (pnpm, nuxi init, ESLint, and only what the user asks for), the preferred choice for each piece of the stack when it is added, nuxt.config, layers, package scripts, code style, design rules (the Awecode design system for apps, brand guidelines and first-fold rules for websites, favicons), Tailwind v4, data fetching, forms, Nuxt UI, SEO and JSON-LD, background tasks, and testing. Use for any work in a Nuxt project. Load nuxt-database, nuxt-auth, nuxt-cloudflare, or nuxt-ai only when the task asks for a database, auth, Cloudflare, or AI.
 ---
 
 # Nuxt Stack and Conventions
@@ -125,6 +125,15 @@ export default withNuxt({
 - Components: PascalCase, grouped in domain folders (`products/`, `orders/`). App chrome uses an `App` prefix (`AppHeader`, `AppFooter`).
 
 
+
+## Design
+
+- **Web apps and information systems** (dashboards, admin panels, internal tools): follow the Awecode design system at https://awecode.com/design-system. Use its tokens, components and patterns as they are. Customize a project only by overriding tokens (brand color scale, fonts, radius, and the like) in `@theme` and `app/app.config.ts`, not by restyling components one by one. If the page cannot be loaded, ask the user instead of guessing.
+- **Websites** (company, marketing and content sites): follow the brand guidelines.
+  - Keep the first fold for content. A compact header and hero, so the main content or call to action shows without scrolling.
+  - No eyebrow text (a small label above a heading) unless it says something the heading does not.
+  - No subtitle or description under a page heading unless the reader needs it.
+- **Favicon:** when adding the brand favicon, also replace `public/favicon.ico` from the Nuxt starter. Browsers request `/favicon.ico` on their own for anything without the app's HTML head (JSON, PDFs, images, server error pages), so they would still show the Nuxt icon.
 
 ## Styling
 
