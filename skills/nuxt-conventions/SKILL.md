@@ -128,7 +128,7 @@ export default withNuxt({
 
 ## Design
 
-- **Web apps and information systems** (dashboards, admin panels, internal tools): follow the Awecode design system at https://awecode.com/design-system. Use its tokens, components and patterns as they are. Customize a project only by overriding tokens (brand color scale, fonts, radius, and the like) in `@theme` and `app/app.config.ts`, not by restyling components one by one. If the page cannot be loaded, ask the user instead of guessing.
+- **Web apps and information systems** (dashboards, admin panels, internal tools): start from the Awecode design system at https://awecode.com/design-system. It is a high-level recommendation, not a strict rule. Adapt it to the project (brand colors, fonts and other tokens in `@theme` and `app/app.config.ts`), and deviate where that gives a better user experience. If the page cannot be loaded, ask the user instead of guessing.
 - **Websites** (company, marketing and content sites): follow the brand guidelines.
   - Keep the first fold for content. A compact header and hero, so the main content or call to action shows without scrolling.
   - No eyebrow text (a small label above a heading) unless it says something the heading does not.
