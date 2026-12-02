@@ -7,12 +7,12 @@ description: Authentication and authorization in Awecode Nuxt apps with better-a
 
 ## Install
 
-Extend the layer from GitHub, pinned to a release tag:
+Extend the layer from GitHub, pinned to its latest release tag (`git ls-remote --tags --refs https://github.com/awecode/nuxt-better-auth-layer`):
 
 ```ts
 // nuxt.config.ts
 export default defineNuxtConfig({
-  extends: ['github:awecode/nuxt-better-auth-layer#v1.1.3'],
+  extends: ['github:awecode/nuxt-better-auth-layer#<latest-tag>'],
 })
 ```
 

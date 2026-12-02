@@ -67,10 +67,10 @@ Add a piece only when the task needs it or the user confirms. When it is added, 
 - Files under `layers/*` are auto-registered. Keep each layer's `nuxt.config.ts` minimal: `$meta: { name }` plus layer-specific `runtimeConfig` or `nitro.scheduledTasks`.
 - Put each feature (pages, components, API, schema) in its own layer instead of spreading it across root directories.
 - Aliases: `~` = `app/`, `~~` = project root, `#shared`, `#server`, `#layers/<name>`.
-- Remote layers (e.g. `autoadmin`) are extended from GitHub with a pinned tag:
+- Remote layers (e.g. `autoadmin`) are extended from GitHub, pinned to their latest release tag (`git ls-remote --tags --refs https://github.com/awecode/<repo>`). Never leave the tag off: that tracks the default branch and changes under you.
 
 ```ts
-extends: [['github:awecode/autoadmin#v1.3.6', { install: true }]],
+extends: [['github:awecode/autoadmin#<latest-tag>', { install: true }]],
 ```
 
 - When working on a layer itself, you may point `$development.extends` at a local checkout of it instead. This is optional.
