@@ -6,7 +6,7 @@ Agent skills for Awecode Nuxt 4 projects: our stack, conventions, and the code p
 |-------|--------|
 | `nuxt-conventions` | Core skill. New project, stack choices, config, layers, package scripts, code style, Tailwind v4, data fetching, forms, Nuxt UI, SEO and JSON-LD, sitemaps, background tasks, testing |
 | `nuxt-database` | Drizzle on Postgres (Hyperdrive) or D1, `useDb` / `withDb` / `createDbClient`, schema per layer, ids, migrations, pagination, Drizzle 1.0 |
-| `nuxt-auth` | better-auth through the vendored `nuxt-better-auth-layer`, `useServerAuth`, API and page protection, `useAuth`, auth schema, env |
+| `nuxt-auth` | better-auth through the `nuxt-better-auth-layer` extended from GitHub, customizing it, `useServerAuth`, API and page protection, auth schema, env |
 | `nuxt-cloudflare` | Workers preset, `wrangler.jsonc`, `useCloudflareEnv`, KV (`useKv`), R2 and S3 storage, queues, cron triggers, secrets, deploy |
 | `nuxt-ai` | `useAi` for Workers AI, `useVertex` for Gemini on Vertex (AI Gateway or express mode) and TTS, chat with TanStack AI, the `nuxt-tanstack-ai` chat UI |
 
@@ -14,7 +14,7 @@ Agent skills for Awecode Nuxt 4 projects: our stack, conventions, and the code p
 
 ## Install
 
-With the [skills CLI](https://github.com/vercel-labs/skills), which asks which agents to install for (needs access to the awecode GitHub org):
+With the [skills CLI](https://github.com/vercel-labs/skills), which asks which agents to install for:
 
 ```sh
 npx skills add awecode/nuxt-skills
@@ -23,7 +23,7 @@ npx skills add awecode/nuxt-skills
 Or by hand. Clone the repo once, anywhere:
 
 ```sh
-git clone git@github.com:awecode/nuxt-skills.git
+git clone https://github.com/awecode/nuxt-skills.git
 ```
 
 Then link the skills for every project, or copy them into one project:
