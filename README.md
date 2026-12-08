@@ -12,6 +12,12 @@ Agent skills for Awecode Nuxt 4 projects: our stack, conventions, and the code p
 
 `nuxt-conventions` applies to any Nuxt work. The others load when a task touches their topic. Longer examples live in each skill's `references/` folder and are read only when needed.
 
+For UI work in web apps, also install the [Awecode design system](https://awecode.com/design-system) skills (`awecode-setup`, `awecode-ui`, `awecode-ui-review`) from [awecode/design-system](https://github.com/awecode/design-system):
+
+```sh
+npx skills add awecode/design-system
+```
+
 ## Install
 
 With the [skills CLI](https://github.com/vercel-labs/skills), which asks which agents to install for:
