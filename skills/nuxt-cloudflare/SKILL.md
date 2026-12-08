@@ -48,6 +48,7 @@ export default defineNuxtConfig({
 
 - Spell the preset `cloudflare-module`. `nitro.preset` wins over `NITRO_PRESET`, so do not set the env var in scripts.
 - `deployConfig: true` makes the build write `.output/server/wrangler.json`. It merges `wrangler.jsonc` with `nitro.cloudflare.wrangler` and sets `main`, `assets`, and `nodejs_compat` itself. Do not set `main` or `assets` in `wrangler.jsonc`.
+- If the deploy reads a wrangler file of its own instead of the generated `.output/server/wrangler.json` (a build command that copies `wrangler.<env>.toml` to `wrangler.toml`, or Pages), that file must list `nodejs_compat`. Without it, pages render but server routes that need the request context fail with "Nitro request context is not available" (auth is usually the first to break).
 - Nitro does not create Cron Triggers from `scheduledTasks`. The `nitro:config` hook above does, so a new task only needs its `scheduledTasks` entry. Do not also list `triggers` in `wrangler.jsonc`: the two lists are merged, which duplicates crons.
 - Wrangler must be a dev dependency: `nuxt dev` uses it for local bindings.
 - pnpm 11 and later block dependency build scripts, which wrangler's `workerd` needs. Run `pnpm approve-builds`, or allow it in `pnpm-workspace.yaml`:

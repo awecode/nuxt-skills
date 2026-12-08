@@ -240,7 +240,19 @@ export const useConfirm = () => {
 - Prefer a canonical URL on every page: the site URL (`runtimeConfig.public.siteUrl`) plus the path, without the query string or a trailing slash.
 - Set Open Graph tags on every public page with `useSeoMeta`: `ogTitle`, `ogDescription`, `ogImage` (an absolute URL, 1200×630), `ogUrl` (the canonical URL), `ogType`, and `twitterCard: 'summary_large_image'`.
 - Mark admin, login, account and other private pages `noindex`. For whole sections, prefer a `routeRules` header (`'/admin/**': { headers: { 'X-Robots-Tag': 'noindex' } }`), which also covers non-HTML responses; for single pages, `useSeoMeta({ robots: 'noindex' })`. Do not block them in `robots.txt` instead: a crawler that cannot fetch a page never sees its `noindex`.
-- Prefer URLs without a trailing slash: in links, canonical URLs and sitemaps. Redirect `/path/` to `/path` with a 301.
+- Prefer URLs without a trailing slash: in links, canonical URLs and sitemaps. Nuxt serves `/path/` and `/path` as the same page, so:
+  - Set `experimental: { defaults: { nuxtLink: { trailingSlash: 'remove' } } }` in `nuxt.config.ts`, so `NuxtLink` never renders one.
+  - Redirect `/path/` to `/path` with a 301. Nuxt has no setting for this; use a server middleware. Skip `/api/`, because a 301 turns a POST into a GET. (A Cloudflare Redirect Rule on the zone does the same at the edge, but lives outside the repo.)
+
+    ```ts
+    // server/middleware/trailing-slash.ts
+    export default defineEventHandler((event) => {
+      const url = getRequestURL(event)
+      if (url.pathname.length > 1 && url.pathname.endsWith('/') && !url.pathname.startsWith('/api/'))
+        // Collapse leading slashes too: `//evil.com/` must not become the protocol-relative `//evil.com`.
+        return sendRedirect(event, `/${url.pathname.replace(/^\/+|\/+$/g, '')}${url.search}`, 301)
+    })
+    ```
 - Prefer caching public pages: `routeRules` (`prerender` for pages that never change, `swr` or `isr` for pages that do), or the Cloudflare Workers Cache on Workers. Never cache a response that depends on the session; cache only routes whose output is the same for every visitor.
 - Add JSON-LD to every public page. Write it by hand in `use<Entity>JsonLd` composables (no SEO module), emit it with `useHead({ script })`, and escape `<` so content cannot close the script tag. Follow the full example in [references/json-ld.md](references/json-ld.md).
 - Emit a JSON-LD `BreadcrumbList` on every page with at least two levels (not the home page), even when the page shows no breadcrumbs. Show a visible breadcrumb (`UBreadcrumb`) only when the hierarchy helps users find their way, e.g. category > subcategory > product, or docs sections. Skip it on flat pages like home, about, or a single article.
