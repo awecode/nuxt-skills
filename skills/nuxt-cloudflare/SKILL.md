@@ -69,12 +69,19 @@ New projects use `wrangler.jsonc`. Existing `wrangler.toml` projects keep toml.
   // Keep vars set in the dashboard on deploy
   "keep_vars": true,
   "compatibility_flags": ["nodejs_compat"],
+  // Only the custom domain serves the app
+  "workers_dev": false,
+  "preview_urls": false,
   // "observability": { "enabled": true },
   "kv_namespaces": [{ "binding": "KV", "id": "<kv-id>" }],
   "r2_buckets": [{ "binding": "R2", "bucket_name": "<bucket>" }]
   // Hyperdrive and D1: see nuxt-database
 }
 ```
+
+- `workers_dev` and `preview_urls` stay `false`: those addresses skip the Access rules, firewall and rate limits set on the custom domain. Set them in this file, not in the dashboard. Without `workers_dev: false` (or a `routes` entry), the next deploy turns `workers.dev` back on.
+- Until the project has a custom domain, `workers_dev` can be `true`, but then the app needs its own login on everything private.
+- If the team needs preview addresses, set `preview_urls: true` and put them behind Cloudflare Access (Worker > Access > "Previews only").
 
 ### Custom entry
 
