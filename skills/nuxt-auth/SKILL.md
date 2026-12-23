@@ -91,7 +91,7 @@ The [authentication guide](https://github.com/awecode/autoadmin/blob/main/docs/a
 With the auth layer:
 
 - Protect the whole admin API: `runtimeConfig.auth.adminOnlyApiRoutes: '/api/autoadmin'`. `NUXT_AUTH_ADMIN_ONLY_API_ROUTES` replaces that list, so include the path there too if you set it.
-- To let other roles in, list the path in `authenticatedOnlyApiRoutes` and keep it out of `adminOnlyApiRoutes`. The `roles` of each resource then decide.
+- To let other roles in, list the path in `authenticatedOnlyApiRoutes` and set `adminOnlyApiRoutes` without it (`''` if nothing is left). Leaving `adminOnlyApiRoutes` out keeps the admin API admin only. The `roles` of each resource then decide.
 
 ## Cloudflare Access as the login
 
