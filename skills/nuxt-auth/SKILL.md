@@ -1,6 +1,6 @@
 ---
 name: nuxt-auth
-description: Authentication and authorization in Awecode Nuxt apps with better-auth through the awecode/nuxt-better-auth-layer extended from GitHub (magic link, admin, bearer). Covers installing the layer, customizing it with server/auth.options.ts, useServerAuth per request, protecting API routes with middleware and handler wrappers, page protection, the auth schema, and env vars. Use when adding login, protecting pages or API routes, checking roles, touching server/auth.options.ts or the auth layer, or debugging sessions.
+description: Authentication and authorization in Awecode Nuxt apps with better-auth through the awecode/nuxt-better-auth-layer extended from GitHub (magic link, admin, bearer). Covers installing the layer, customizing it with server/auth.options.ts, useServerAuth per request, protecting API routes with middleware and handler wrappers, page protection, the auth schema, env vars, protecting autoadmin, and using Cloudflare Access as the login instead of the layer. Use when adding login, protecting pages or API routes, checking roles, touching server/auth.options.ts or the auth layer, or debugging sessions.
 ---
 
 # Auth (better-auth layer)
@@ -79,6 +79,64 @@ Protect routes with middleware first. Use handler wrappers for checks that depen
 
 - Always check that the record belongs to the user (or their organization) inside the handler. Route protection only proves who the user is.
 - Unauthenticated is 401, authenticated but not allowed is 403.
+
+## autoadmin
+
+With the auth layer:
+
+- Protect the whole admin API: `runtimeConfig.auth.adminOnlyApiRoutes: '/api/autoadmin'`. `NUXT_AUTH_ADMIN_ONLY_API_ROUTES` replaces that list, so include the path there too if you set it.
+- Set `roles` on every resource (`roles: ['admin']`). Without it, autoadmin runs no role check, and any user who reaches the API can do everything.
+
+## Cloudflare Access as the login
+
+An internal admin can use Cloudflare Access instead of the auth layer. Access protects only the addresses listed in it, so the app also checks the token that Access adds to each request. A forgotten address then answers 403 instead of being open.
+
+- List every private path in the Access app, the API as well as the page: `/admin` and `/api/autoadmin`.
+- Keep `workers_dev` and `preview_urls` off (see `nuxt-cloudflare`).
+- Add `jose` and the middleware below, with the same paths. Use the token header, not `ctx.access`: Workers with static assets, which Nuxt apps are, do not receive it.
+
+```ts
+// nuxt.config.ts
+runtimeConfig: {
+  access: {
+    teamDomain: 'https://<team>.cloudflareaccess.com',
+    aud: '<AUD tag of the Access app>',
+  },
+},
+```
+
+```ts
+// server/middleware/access.ts
+import { createRemoteJWKSet, jwtVerify } from 'jose'
+
+let jwks: ReturnType<typeof createRemoteJWKSet> | undefined
+
+// Cloudflare Access is the login for the admin. Refuse admin requests that did not come through it.
+export default defineEventHandler(async (event) => {
+  if (import.meta.dev)
+    return
+
+  const path = decodeURIComponent(getRequestURL(event).pathname)
+    .replace(/\/+/g, '/')
+    .toLowerCase()
+  if (!/^\/(?:admin|api\/autoadmin)(?:\/|$)/.test(path))
+    return
+
+  const { teamDomain, aud } = useRuntimeConfig(event).access
+  const token = getRequestHeader(event, 'cf-access-jwt-assertion')
+  if (teamDomain && aud && token) {
+    jwks ??= createRemoteJWKSet(new URL('/cdn-cgi/access/certs', teamDomain))
+    const verified = await jwtVerify(token, jwks, { issuer: teamDomain, audience: aud }).catch(() => undefined)
+    if (verified)
+      return
+  }
+
+  throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
+})
+```
+
+- The team domain and AUD tag are not secrets: Access shows both in its login URL. Commit them, so a deploy cannot lose them. Recreating the Access app changes the AUD tag.
+- After deploying, check in a private window that the admin page and one API route ask for a login. Then log in and open a page that loads data.
 
 ## Pages
 
