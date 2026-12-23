@@ -91,9 +91,9 @@ With the auth layer:
 
 An internal admin can use Cloudflare Access instead of the auth layer. Access protects only the addresses listed in it, so the app also checks the token that Access adds to each request. A forgotten address then answers 403 instead of being open.
 
-- List every private path in the Access app, the API as well as the page: `/admin` and `/api/autoadmin`.
+- List every private path of the app in the Access app, the API as well as the pages. For example, autoadmin needs `/admin` and `/api/autoadmin`.
 - Keep `workers_dev` and `preview_urls` off (see `nuxt-cloudflare`).
-- Add `jose` and the middleware below, with the same paths. Use the token header, not `ctx.access`: Workers with static assets, which Nuxt apps are, do not receive it.
+- Add `jose` and the middleware below, with the same paths in `privatePaths`. When you add a private path, add it in both places: one missing from both is open. Use the token header, not `ctx.access`: Workers with static assets, which Nuxt apps are, do not receive it.
 
 ```ts
 // nuxt.config.ts
@@ -109,9 +109,12 @@ runtimeConfig: {
 // server/middleware/access.ts
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 
+// Every private path of this app, in lowercase. These two are examples, for autoadmin.
+const privatePaths = ['/admin', '/api/autoadmin']
+
 let jwks: ReturnType<typeof createRemoteJWKSet> | undefined
 
-// Cloudflare Access is the login for the admin. Refuse admin requests that did not come through it.
+// Cloudflare Access is the login. Refuse private requests that did not come through it.
 export default defineEventHandler(async (event) => {
   if (import.meta.dev)
     return
@@ -119,7 +122,7 @@ export default defineEventHandler(async (event) => {
   const path = decodeURIComponent(getRequestURL(event).pathname)
     .replace(/\/+/g, '/')
     .toLowerCase()
-  if (!/^\/(?:admin|api\/autoadmin)(?:\/|$)/.test(path))
+  if (!privatePaths.some(prefix => path === prefix || path.startsWith(`${prefix}/`)))
     return
 
   const { teamDomain, aud } = useRuntimeConfig(event).access
@@ -136,7 +139,7 @@ export default defineEventHandler(async (event) => {
 ```
 
 - The team domain and AUD tag are not secrets: Access shows both in its login URL. Commit them, so a deploy cannot lose them. Recreating the Access app changes the AUD tag.
-- After deploying, check in a private window that the admin page and one API route ask for a login. Then log in and open a page that loads data.
+- After deploying, check in a private window that a private page and a private API route ask for a login. Then log in and open a page that loads data.
 
 ## Pages
 
