@@ -82,10 +82,16 @@ Protect routes with middleware first. Use handler wrappers for checks that depen
 
 ## autoadmin
 
+The [authentication guide](https://github.com/awecode/autoadmin/blob/main/docs/authentication.md) is the reference.
+
+- autoadmin reads the user's role from `event.context.auth.user.role`, which the auth layer sets. Any other login works too if a server middleware sets it.
+- A resource without `roles` is for the `admin` role only. Set `roles` when others need it, and `fileUploadRoles` when people who are not admins upload files.
+- Never set `allowUnauthenticated` in an app that others can reach. For local work without a login, put `NUXT_AUTOADMIN_ALLOW_UNAUTHENTICATED=true` in `.env`.
+
 With the auth layer:
 
 - Protect the whole admin API: `runtimeConfig.auth.adminOnlyApiRoutes: '/api/autoadmin'`. `NUXT_AUTH_ADMIN_ONLY_API_ROUTES` replaces that list, so include the path there too if you set it.
-- Set `roles` on every resource (`roles: ['admin']`). Without it, autoadmin runs no role check, and any user who reaches the API can do everything.
+- To let other roles in, list the path in `authenticatedOnlyApiRoutes` and keep it out of `adminOnlyApiRoutes`. The `roles` of each resource then decide.
 
 ## Cloudflare Access as the login
 
@@ -93,7 +99,44 @@ An internal admin can use Cloudflare Access instead of the auth layer. Access pr
 
 - List every private path of the app in the Access app, the API as well as the pages. For example, autoadmin needs `/admin` and `/api/autoadmin`.
 - Keep `workers_dev` and `preview_urls` off (see `nuxt-cloudflare`).
-- Add `jose` and the middleware below, with the same paths in `privatePaths`. When you add a private path, add it in both places: one missing from both is open. Use the token header, not `ctx.access`: Workers with static assets, which Nuxt apps are, do not receive it.
+- The team domain and AUD tag are not secrets: Access shows both in its login URL. Commit them, so a deploy cannot lose them. Recreating the Access app changes the AUD tag.
+- Load data in pages with `useFetch`, or with `useRequestFetch()` in composables. A plain `$fetch` while rendering on the server drops the token, so the API answers 403.
+- After deploying, check in a private window that a private page and a private API route ask for a login. Then log in and open a page that loads data.
+
+### Apps with autoadmin
+
+autoadmin checks the token on its own pages and API, and treats everyone Access lets in as an admin:
+
+```ts
+// nuxt.config.ts
+runtimeConfig: {
+  autoadmin: {
+    cloudflareAccess: {
+      teamDomain: 'https://<team>.cloudflareaccess.com',
+      aud: '<AUD tag of the Access app>',
+    },
+  },
+},
+```
+
+It does not check the app's other private API routes. Call this first in each of them:
+
+```ts
+// server/utils/requireAccess.ts
+import type { H3Event } from 'h3'
+import { verifyCloudflareAccessToken } from '#layers/autoadmin/server/utils/cloudflareAccess'
+
+export async function requireAccess(event: H3Event) {
+  if (import.meta.dev)
+    return
+  if (!await verifyCloudflareAccessToken(event))
+    throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
+}
+```
+
+### Apps without autoadmin
+
+Add `jose` and the middleware below, with the same paths in `privatePaths` as in the Access app. When you add a private path, add it in both places: one missing from both is open. Use the token header, not `ctx.access`: Workers with static assets, which Nuxt apps are, do not receive it.
 
 ```ts
 // nuxt.config.ts
@@ -109,8 +152,8 @@ runtimeConfig: {
 // server/middleware/access.ts
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 
-// Every private path of this app, in lowercase. These two are examples, for autoadmin.
-const privatePaths = ['/admin', '/api/autoadmin']
+// Every private path of this app, in lowercase. These two are examples.
+const privatePaths = ['/dashboard', '/api/dashboard']
 
 let jwks: ReturnType<typeof createRemoteJWKSet> | undefined
 
@@ -137,9 +180,6 @@ export default defineEventHandler(async (event) => {
   throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
 })
 ```
-
-- The team domain and AUD tag are not secrets: Access shows both in its login URL. Commit them, so a deploy cannot lose them. Recreating the Access app changes the AUD tag.
-- After deploying, check in a private window that a private page and a private API route ask for a login. Then log in and open a page that loads data.
 
 ## Pages
 
